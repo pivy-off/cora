@@ -1,0 +1,130 @@
+import { create } from "zustand";
+import type {
+  ActionCardData,
+  Contact,
+  CoraFlowState,
+  DraftEmailIntent,
+  DockEdge,
+  OrbPosition,
+} from "@/lib/types";
+
+export type AuthStatus =
+  | "unknown"
+  | "unconfigured"
+  | "disconnected"
+  | "connecting"
+  | "connected"
+  | "failed";
+
+type CoraState = {
+  flow: CoraFlowState;
+  statusMessage: string | null;
+  orbStatus: string | null;
+  errorMessage: string | null;
+  actionCard: ActionCardData | null;
+  pendingIntent: DraftEmailIntent | null;
+  clarifyQuestion: string | null;
+  gmailContacts: Contact[];
+  gmailConnected: boolean;
+  gmailConfigured: boolean;
+  gmailEmail: string | null;
+  authStatus: AuthStatus;
+  authMessage: string | null;
+  showTextFallback: boolean;
+  draftLoading: boolean;
+
+  orbHidden: boolean;
+  dockEdge: DockEdge;
+  orbPosition: OrbPosition | null;
+
+  voiceEnabled: boolean;
+  soundsEnabled: boolean;
+
+  setFlow: (flow: CoraFlowState) => void;
+  setStatusMessage: (msg: string | null) => void;
+  setErrorMessage: (msg: string | null) => void;
+  setActionCard: (card: ActionCardData | null) => void;
+  setPendingIntent: (intent: DraftEmailIntent | null) => void;
+  setClarifyQuestion: (q: string | null) => void;
+  setGmailContacts: (contacts: Contact[]) => void;
+  setGmailAuth: (
+    connected: boolean,
+    email?: string | null,
+    configured?: boolean
+  ) => void;
+  setAuthStatus: (status: AuthStatus, message?: string | null) => void;
+  setOrbStatus: (status: string | null) => void;
+  setShowTextFallback: (show: boolean) => void;
+  setDraftLoading: (loading: boolean) => void;
+  setOrbHidden: (hidden: boolean) => void;
+  setDockEdge: (edge: DockEdge) => void;
+  setOrbPosition: (pos: OrbPosition | null) => void;
+  setVoiceEnabled: (enabled: boolean) => void;
+  setSoundsEnabled: (enabled: boolean) => void;
+  resetWorkflow: () => void;
+};
+
+export const useCoraStore = create<CoraState>((set) => ({
+  flow: "idle",
+  statusMessage: null,
+  orbStatus: null,
+  errorMessage: null,
+  actionCard: null,
+  pendingIntent: null,
+  clarifyQuestion: null,
+  gmailContacts: [],
+  gmailConnected: false,
+  gmailConfigured: false,
+  gmailEmail: null,
+  authStatus: "unknown",
+  authMessage: null,
+  showTextFallback: false,
+  draftLoading: false,
+  orbHidden: false,
+  dockEdge: null,
+  orbPosition: null,
+  voiceEnabled: true,
+  soundsEnabled: false,
+
+  setFlow: (flow) => set({ flow }),
+  setStatusMessage: (statusMessage) => set({ statusMessage }),
+  setErrorMessage: (errorMessage) => set({ errorMessage }),
+  setActionCard: (actionCard) => set({ actionCard }),
+  setPendingIntent: (pendingIntent) => set({ pendingIntent }),
+  setClarifyQuestion: (clarifyQuestion) => set({ clarifyQuestion }),
+  setGmailContacts: (gmailContacts) => set({ gmailContacts }),
+  setGmailAuth: (gmailConnected, gmailEmail, gmailConfigured) =>
+    set((state) => {
+      const configured = gmailConfigured ?? state.gmailConfigured;
+      return {
+        gmailConnected,
+        gmailEmail: gmailEmail ?? null,
+        gmailConfigured: configured,
+        authStatus: gmailConnected
+          ? "connected"
+          : configured
+            ? "disconnected"
+            : "unconfigured",
+      };
+    }),
+  setAuthStatus: (authStatus, authMessage) =>
+    set({ authStatus, authMessage: authMessage ?? null }),
+  setOrbStatus: (orbStatus) => set({ orbStatus }),
+  setShowTextFallback: (showTextFallback) => set({ showTextFallback }),
+  setDraftLoading: (draftLoading) => set({ draftLoading }),
+  setOrbHidden: (orbHidden) => set({ orbHidden }),
+  setDockEdge: (dockEdge) => set({ dockEdge }),
+  setOrbPosition: (orbPosition) => set({ orbPosition }),
+  setVoiceEnabled: (voiceEnabled) => set({ voiceEnabled }),
+  setSoundsEnabled: (soundsEnabled) => set({ soundsEnabled }),
+  resetWorkflow: () =>
+    set({
+      flow: "idle",
+      actionCard: null,
+      pendingIntent: null,
+      clarifyQuestion: null,
+      errorMessage: null,
+      showTextFallback: false,
+      draftLoading: false,
+    }),
+}));
