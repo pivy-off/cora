@@ -107,25 +107,25 @@ export function ActionCard({
           )}
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-white/50 bg-white/25 px-4 py-4">
+        <div className="flex flex-col gap-2 border-t border-white/50 bg-white/25 px-4 py-4 sm:flex-row">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() =>
+              onCreateDraft({
+                subject: editing ? editSubject : subject,
+                body: editing ? editBody : body,
+              })
+            }
+            className="glass-button-primary flex-1 rounded-2xl py-3 text-sm font-semibold disabled:opacity-50"
+          >
+            {loading
+              ? "Saving…"
+              : gmailConnected
+                ? "Create Gmail Draft"
+                : "Save Demo Draft"}
+          </button>
           <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                onCreateDraft({
-                  subject: editing ? editSubject : subject,
-                  body: editing ? editBody : body,
-                })
-              }
-              className="glass-button-primary flex-1 rounded-2xl py-3 text-sm font-semibold disabled:opacity-50"
-            >
-              {loading
-                ? "Saving…"
-                : gmailConnected
-                  ? "Create Gmail Draft"
-                  : "Save Demo Draft"}
-            </button>
             <button
               type="button"
               disabled={loading}
@@ -137,7 +137,7 @@ export function ActionCard({
                   setEditing(true);
                 }
               }}
-              className="glass-button-secondary rounded-2xl px-4 py-3 text-sm font-medium"
+              className="glass-button-secondary flex-1 rounded-2xl px-4 py-3 text-sm font-medium sm:flex-none"
             >
               {editing ? "Preview" : "Edit"}
             </button>
@@ -145,13 +145,13 @@ export function ActionCard({
               type="button"
               disabled={loading}
               onClick={onCancel}
-              className="rounded-2xl px-4 py-3 text-sm text-[var(--cora-text-muted)]"
+              className="flex-1 rounded-2xl px-4 py-3 text-sm text-[var(--cora-text-muted)] sm:flex-none"
             >
               Cancel
             </button>
           </div>
           {!gmailConnected && (
-            <p className="text-center text-[11px] text-[var(--cora-text-muted)]">
+            <p className="border-t border-white/50 px-4 pb-4 text-center text-[11px] text-[var(--cora-text-muted)]">
               Connect Gmail to create real drafts in your account.
             </p>
           )}

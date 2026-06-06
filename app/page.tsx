@@ -6,7 +6,9 @@ import { ActionCard } from "@/components/ActionCard";
 import { AuthStatusBadge } from "@/components/AuthStatus";
 import { ClarifyCard } from "@/components/ClarifyCard";
 import { CoraOrb } from "@/components/CoraOrb";
+import { DraftHistory } from "@/components/DraftHistory";
 import { DemoSuggestions } from "@/components/DemoSuggestions";
+import { ProductControls } from "@/components/ProductControls";
 import { DockHandle } from "@/components/DockHandle";
 import { GlassBackground } from "@/components/GlassBackground";
 import { Onboarding } from "@/components/Onboarding";
@@ -56,14 +58,17 @@ function flowToOrbLabel(flow: CoraFlowState, gmailConnected: boolean): string | 
     case "listening":
       return "Listening…";
     case "processing_intent":
-    case "generating_email":
       return "Thinking…";
+    case "generating_email":
+      return "Writing draft…";
     case "creating_draft":
       return "Saving draft…";
     case "awaiting_confirmation":
       return "Review draft";
     case "done":
       return "Draft ready";
+    case "error":
+      return "Try again";
     case "idle":
       return gmailConnected ? null : "Demo mode · tap orb";
     default:
@@ -92,9 +97,13 @@ export default function Home() {
   const gmailEmail = useCoraStore((s) => s.gmailEmail);
   const authStatus = useCoraStore((s) => s.authStatus);
   const authMessage = useCoraStore((s) => s.authMessage);
+  const showDraftHistory = useCoraStore((s) => s.showDraftHistory);
+  const draftRefreshKey = useCoraStore((s) => s.draftRefreshKey);
+  const soundsEnabled = useCoraStore((s) => s.soundsEnabled);
 
   const flowRef = useRef(flow);
   const doneTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const listenSilenceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   flowRef.current = flow;
 
   const refreshAuth = useCallback(async () => {
@@ -171,6 +180,12 @@ export default function Home() {
           transcript,
           priorIntent,
           gmailContacts: s.gmailContacts,
+          onPhase: (phase) => {
+            if (phase === "generate") {
+              useCoraStore.getState().setFlow("generating_email");
+              useCoraStore.getState().setOrbStatus("Writing draft…");
+            }
+          },
         });
 
         if (result.type === "error") {
@@ -203,10 +218,11 @@ export default function Home() {
             true
           );
         }
-      } catch {
+      } catch (e) {
         s.setFlow("error");
-        s.setErrorMessage("Something went wrong.");
-        announce("Something went wrong.", true);
+        const msg = e instanceof Error ? e.message : "Something went wrong.";
+        s.setErrorMessage(msg);
+        announce(msg, true);
         setTimeout(() => s.resetWorkflow(), 3500);
       }
     },
@@ -227,10 +243,18 @@ export default function Home() {
     if (flow !== "listening") return;
     if (!voice.isListening && voice.stt.transcript) {
       void processTranscriptRef.current(voice.stt.transcript);
-    } else if (!voice.isListening && !voice.stt.transcript && voice.stt.error) {
-      useCoraStore.getState().setShowTextFallback(true);
-      useCoraStore.getState().setFlow("idle");
-      useCoraStore.getState().setOrbStatus(null);
+      return;
+    }
+    if (!voice.isListening && !voice.stt.transcript && voice.stt.error) {
+      const s = useCoraStore.getState();
+      s.setShowTextFallback(true);
+      s.setFlow("idle");
+      s.setOrbStatus(null);
+      s.setErrorMessage(
+        voice.stt.error === "not-allowed"
+          ? "Microphone access denied. Type your command instead."
+          : "Voice unavailable. Type your command instead."
+      );
     }
   }, [flow, voice.isListening, voice.stt.transcript, voice.stt.error]);
 
@@ -249,8 +273,29 @@ export default function Home() {
       s.setShowTextFallback(true);
       s.setFlow("idle");
       s.setOrbStatus(null);
+      s.setErrorMessage("Voice unavailable in this browser. Type your command.");
+    } else {
+      if (listenSilenceRef.current) clearTimeout(listenSilenceRef.current);
+      listenSilenceRef.current = setTimeout(() => {
+        if (useCoraStore.getState().flow === "listening" && !voice.stt.transcript) {
+          voice.cancelListening();
+          const st = useCoraStore.getState();
+          st.setFlow("idle");
+          st.setOrbStatus(null);
+          announce("I didn't catch that. Try again or type instead.", false);
+        }
+      }, 12000);
     }
   }, [voice, announce]);
+
+  const handleDisconnectGmail = useCallback(async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    const s = useCoraStore.getState();
+    s.setGmailAuth(false, null, s.gmailConfigured);
+    s.setGmailContacts([]);
+    s.setAuthStatus("disconnected", "Signed out of Gmail.");
+    announce("Signed out.", false);
+  }, [announce]);
 
   const handleConnectGmail = useCallback(async () => {
     const s = useCoraStore.getState();
@@ -281,8 +326,19 @@ export default function Home() {
           body: edited.body,
         }),
       });
-      if (!res.ok) throw new Error("Draft failed");
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error((body as { error?: string }).error ?? "Draft failed");
+      }
       const result = await res.json();
+
+      if (result.requiresAuth) {
+        s.setGmailAuth(false, null, s.gmailConfigured);
+        s.setAuthStatus("disconnected", result.message);
+        s.setErrorMessage(result.message);
+        announce("Reconnect Gmail to save drafts.", true);
+        return;
+      }
 
       saveMockDraft({
         id: createMockDraftId(),
@@ -304,12 +360,17 @@ export default function Home() {
         subject: edited.subject,
       });
 
+      s.bumpDraftRefresh();
+
       s.setActionCard(null);
       s.setFlow("done");
       s.setOrbStatus("Draft ready");
       if (s.soundsEnabled) playSuccess();
 
-      announce(result.source === "gmail" ? "Draft ready in Gmail." : "Draft ready.", true);
+      announce(
+        result.source === "gmail" ? "Draft ready in Gmail." : "Draft ready.",
+        true
+      );
 
       if (doneTimeoutRef.current) clearTimeout(doneTimeoutRef.current);
       doneTimeoutRef.current = setTimeout(() => {
@@ -347,7 +408,7 @@ export default function Home() {
     flow !== "listening";
 
   return (
-    <main className="cora-gradient-bg relative min-h-[100dvh] overflow-hidden">
+    <main className="cora-gradient-bg relative min-h-[100dvh]">
       <GlassBackground />
 
       <AnimatePresence>
@@ -387,6 +448,7 @@ export default function Home() {
             email={gmailEmail}
             message={authMessage}
             onConnect={() => void handleConnectGmail()}
+            onDisconnect={() => void handleDisconnectGmail()}
           />
         </div>
 
@@ -444,29 +506,31 @@ export default function Home() {
         }}
       />
 
-      <div className="fixed bottom-6 right-6 z-20 flex flex-col items-end gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            const next = !useCoraStore.getState().voiceEnabled;
-            useCoraStore.getState().setVoiceEnabled(next);
-            savePreferences({ voiceEnabled: next });
-            if (!next) voice.tts.cancel();
-          }}
-          className="glass-pill rounded-full px-3 py-1.5 text-[11px] text-[var(--cora-text-muted)]"
-        >
-          {voiceEnabled ? "Voice on" : "Muted"}
-        </button>
-        {flow === "idle" && !showTextFallback && (
-          <button
-            type="button"
-            onClick={() => useCoraStore.getState().setShowTextFallback(true)}
-            className="text-[11px] text-[var(--cora-text-muted)] underline-offset-2 hover:underline"
-          >
-            Type instead
-          </button>
-        )}
-      </div>
+      <ProductControls
+        voiceEnabled={voiceEnabled}
+        soundsEnabled={soundsEnabled}
+        onToggleVoice={() => {
+          const next = !useCoraStore.getState().voiceEnabled;
+          useCoraStore.getState().setVoiceEnabled(next);
+          savePreferences({ voiceEnabled: next });
+          if (!next) voice.tts.cancel();
+        }}
+        onToggleSounds={() => {
+          const next = !useCoraStore.getState().soundsEnabled;
+          useCoraStore.getState().setSoundsEnabled(next);
+          savePreferences({ soundsEnabled: next });
+          if (next) playTap();
+        }}
+        onOpenDrafts={() => useCoraStore.getState().setShowDraftHistory(true)}
+        onTypeInstead={() => useCoraStore.getState().setShowTextFallback(true)}
+        showTypeInstead={flow === "idle" && !showTextFallback}
+      />
+
+      <DraftHistory
+        open={showDraftHistory}
+        refreshKey={draftRefreshKey}
+        onClose={() => useCoraStore.getState().setShowDraftHistory(false)}
+      />
 
       <AnimatePresence>
         {showTextFallback && flow === "idle" && (

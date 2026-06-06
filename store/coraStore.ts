@@ -32,6 +32,8 @@ type CoraState = {
   authMessage: string | null;
   showTextFallback: boolean;
   draftLoading: boolean;
+  showDraftHistory: boolean;
+  draftRefreshKey: number;
 
   orbHidden: boolean;
   dockEdge: DockEdge;
@@ -56,6 +58,8 @@ type CoraState = {
   setOrbStatus: (status: string | null) => void;
   setShowTextFallback: (show: boolean) => void;
   setDraftLoading: (loading: boolean) => void;
+  setShowDraftHistory: (show: boolean) => void;
+  bumpDraftRefresh: () => void;
   setOrbHidden: (hidden: boolean) => void;
   setDockEdge: (edge: DockEdge) => void;
   setOrbPosition: (pos: OrbPosition | null) => void;
@@ -80,6 +84,8 @@ export const useCoraStore = create<CoraState>((set) => ({
   authMessage: null,
   showTextFallback: false,
   draftLoading: false,
+  showDraftHistory: false,
+  draftRefreshKey: 0,
   orbHidden: false,
   dockEdge: null,
   orbPosition: null,
@@ -112,6 +118,9 @@ export const useCoraStore = create<CoraState>((set) => ({
   setOrbStatus: (orbStatus) => set({ orbStatus }),
   setShowTextFallback: (showTextFallback) => set({ showTextFallback }),
   setDraftLoading: (draftLoading) => set({ draftLoading }),
+  setShowDraftHistory: (showDraftHistory) => set({ showDraftHistory }),
+  bumpDraftRefresh: () =>
+    set((s) => ({ draftRefreshKey: s.draftRefreshKey + 1 })),
   setOrbHidden: (orbHidden) => set({ orbHidden }),
   setDockEdge: (dockEdge) => set({ dockEdge }),
   setOrbPosition: (orbPosition) => set({ orbPosition }),

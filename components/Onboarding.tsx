@@ -5,8 +5,8 @@ import { motion } from "framer-motion";
 const EXAMPLES = [
   "Email my professor and make it professional.",
   "Follow up with Kadija about the Amazon referral.",
-  "Remind me to apply when internships open.",
-  "Summarize what I need to do today.",
+  "Email Sabrina again about the onboarding form.",
+  "Tell Nicole the meeting time works for me.",
 ];
 
 const DEMO_COMMAND =
@@ -61,8 +61,8 @@ export function Onboarding({
           Your voice-first AI assistant for getting things done.
         </p>
         <p className="mt-3 text-center text-sm leading-relaxed text-[var(--cora-text-muted)]">
-          Ask Cora to draft emails, manage tasks, remember context, and help with
-          everyday workflows.
+          Draft emails from voice, remember who you write to, and follow up with
+          context — you always review before anything is saved.
         </p>
 
         <p className="mt-6 text-center text-xs text-[var(--cora-text-muted)]">
@@ -101,8 +101,8 @@ export function Onboarding({
             </button>
           ) : (
             <p className="text-center text-[11px] leading-relaxed text-[var(--cora-text-muted)]">
-              Gmail OAuth not configured on this server — demo mode includes voice,
-              drafts, and contacts.
+              Connect Gmail to create real drafts in your account once OAuth is
+              configured on the server.
             </p>
           )}
         </div>
