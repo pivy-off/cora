@@ -1,10 +1,31 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
-  title: "Cora — Your personal AI command layer",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
+  ),
+  title: "Cora — Voice-first AI for real work",
   description:
-    "Voice-first personal AI that helps you complete real workflows. Siri can't do this. Cora can.",
+    "A better Siri for completing workflows. Draft emails, follow up with context, and review before you send.",
+  applicationName: "Cora",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  openGraph: {
+    title: "Cora — Voice-first AI for real work",
+    description:
+      "Tap the orb. Say what you need. Cora drafts it — you review and send.",
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#9ec5e8",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
