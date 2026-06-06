@@ -42,12 +42,13 @@ export function createOAuth2Client(origin?: string) {
   );
 }
 
-export function authenticateGoogle(origin?: string): string {
+export function authenticateGoogle(origin?: string, state?: string): string {
   const client = createOAuth2Client(origin);
   const url = client.generateAuthUrl({
     access_type: "offline",
     prompt: "consent",
     scope: ALL_SCOPES,
+    state,
   });
 
   if (process.env.NODE_ENV === "development") {

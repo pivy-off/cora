@@ -1,5 +1,7 @@
+import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateGoogle, isGoogleConfigured } from "@/services/google/oauth";
+import { setOAuthState } from "@/services/google/session";
 
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
@@ -17,7 +19,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const url = authenticateGoogle(origin);
+    const state = randomBytes(24).toString("hex");
+    await setOAuthState(state);
+    const url = authenticateGoogle(origin, state);
     return NextResponse.redirect(url);
   } catch (e) {
     console.error("[auth/google]", e);

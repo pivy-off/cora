@@ -16,6 +16,7 @@ export type CreateDraftResult = {
   draftId?: string;
   source: "gmail" | "mock";
   message: string;
+  requiresAuth?: boolean;
 };
 
 export type GmailAuthStatus = {
@@ -57,7 +58,8 @@ export async function createDraft(
     return {
       success: true,
       source: "mock",
-      message: "Demo draft saved — connect Gmail for real drafts",
+      requiresAuth: true,
+      message: "Gmail session expired. Reconnect to save drafts to Gmail.",
     };
   }
 

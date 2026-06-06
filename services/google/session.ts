@@ -3,13 +3,23 @@ import { cookies } from "next/headers";
 import type { GoogleSession } from "@/lib/types";
 
 const COOKIE_NAME = "cora_google_session";
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+const OAUTH_STATE_COOKIE = "cora_oauth_state";
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
 
 function getSecret(): Uint8Array {
   const secret =
-    process.env.GOOGLE_SESSION_SECRET ||
-    process.env.NEXTAUTH_SECRET ||
-    "cora-dev-secret-change-in-production";
+    process.env.GOOGLE_SESSION_SECRET?.trim() ||
+    process.env.NEXTAUTH_SECRET?.trim();
+
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "GOOGLE_SESSION_SECRET is required in production. Generate with: openssl rand -base64 32"
+      );
+    }
+    return new TextEncoder().encode("cora-dev-secret-local-only");
+  }
+
   return new TextEncoder().encode(secret);
 }
 
@@ -54,4 +64,24 @@ export async function setGoogleSession(session: GoogleSession): Promise<void> {
 export async function clearGoogleSession(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(COOKIE_NAME);
+}
+
+/** OAuth CSRF state — short-lived httpOnly cookie */
+export async function setOAuthState(state: string): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(OAUTH_STATE_COOKIE, state, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 600,
+  });
+}
+
+export async function consumeOAuthState(received: string | null): Promise<boolean> {
+  if (!received) return false;
+  const cookieStore = await cookies();
+  const stored = cookieStore.get(OAUTH_STATE_COOKIE)?.value;
+  cookieStore.delete(OAUTH_STATE_COOKIE);
+  return stored === received;
 }
