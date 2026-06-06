@@ -11,19 +11,25 @@ import {
   resolveContext,
   formatContextForApi,
 } from "@/lib/context";
-import { getConversationContext } from "@/lib/memory";
+import {
+  getConversationContext,
+  getInteractionById,
+  getPreferredTone,
+} from "@/lib/memory";
+import { loadPreferences } from "@/lib/storage";
 
 export type WorkflowInput = {
   transcript: string;
   priorIntent?: DraftEmailIntent;
   memoryContext?: MemoryInteraction[];
   gmailContacts?: Contact[];
+  onPhase?: (phase: "intent" | "generate") => void;
 };
 
-/** Client-side workflow steps after transcript is ready */
 export async function runIntentPhase(
   input: WorkflowInput
 ): Promise<{ intent: DraftEmailIntent; speak: string }> {
+  input.onPhase?.("intent");
   const resolution = resolveContext(input.transcript);
   const memoryCtx =
     input.memoryContext ??
@@ -39,7 +45,12 @@ export async function runIntentPhase(
     }),
   });
 
-  if (!res.ok) throw new Error("Intent extraction failed");
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(
+      (body as { error?: string }).error ?? "Intent extraction failed"
+    );
+  }
 
   let intent = mergeContextIntoIntent(
     (await res.json()) as DraftEmailIntent,
@@ -55,6 +66,13 @@ export async function runIntentPhase(
     };
   }
 
+  if (!intent.tone || intent.tone === "professional") {
+    intent.tone =
+      getPreferredTone(intent.recipientName) ||
+      loadPreferences().preferredTone ||
+      "professional";
+  }
+
   return { intent, speak: "Got it." };
 }
 
@@ -62,8 +80,9 @@ export function resolveContact(
   recipientName: string,
   gmailContacts: Contact[] = []
 ): Contact | null {
+  const q = recipientName.toLowerCase();
   const fromGmail = gmailContacts.find((c) =>
-    c.name.toLowerCase().includes(recipientName.toLowerCase())
+    c.name.toLowerCase().includes(q)
   );
   if (fromGmail) return fromGmail;
 
@@ -87,11 +106,11 @@ export function mergeContactSources(gmailContacts: Contact[]): Contact[] {
   return Array.from(map.values());
 }
 
-export async function runEmailGenerationPhase(
+async function runEmailGenerationPhase(
   contact: Contact,
   intent: DraftEmailIntent,
   contextSummary?: string
-): Promise<GeneratedEmailResult> {
+): Promise<{ subject: string; body: string }> {
   const res = await fetch("/api/generate-email", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -104,21 +123,24 @@ export async function runEmailGenerationPhase(
     }),
   });
 
-  if (!res.ok) throw new Error("Email generation failed");
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(
+      (body as { error?: string }).error ?? "Email generation failed"
+    );
+  }
   return res.json();
 }
-
-type GeneratedEmailResult = { subject: string; body: string };
 
 export async function runFullEmailWorkflow(
   input: WorkflowInput
 ): Promise<WorkflowResult> {
-  const { intent, speak } = await runIntentPhase(input);
+  const { intent } = await runIntentPhase(input);
 
   if (intent.action === "schedule_meeting") {
     return {
       type: "error",
-      message: "Calendar scheduling is coming soon. Try an email command for now.",
+      message: "Calendar scheduling is coming soon. Try an email for now.",
     };
   }
 
@@ -149,10 +171,11 @@ export async function runFullEmailWorkflow(
     };
   }
 
-  const firstName = contact.name.split(" ")[0];
   const prior = intent.contextInteractionId
-    ? getConversationContext(intent.recipientName)[0]
-    : null;
+    ? getInteractionById(intent.contextInteractionId)
+    : getConversationContext(intent.recipientName)[0];
+
+  input.onPhase?.("generate");
 
   const email = await runEmailGenerationPhase(
     contact,
@@ -169,10 +192,6 @@ export async function runFullEmailWorkflow(
     body: email.body,
     tone: intent.tone,
   };
-
-  const speakMsg = intent.isFollowUp
-    ? `I found ${firstName}. Here's your follow-up.`
-    : `I found ${firstName}. Here's the draft.`;
 
   return { type: "action_card", card, intent };
 }
