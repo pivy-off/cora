@@ -45,12 +45,18 @@ export function useCoraVoice({
     [tts, onSpeakingChange]
   );
 
-  const startListening = useCallback(() => {
+  const startListening = useCallback(async () => {
     transcriptHandledRef.current = false;
     tts.cancel();
 
-    const started = stt.start();
-    if (!started) return { ok: false as const, reason: "unsupported" as const };
+    const started = await stt.start();
+    if (!started.ok) {
+      return {
+        ok: false as const,
+        reason: "failed" as const,
+        error: started.error ?? "Voice unavailable",
+      };
+    }
 
     onListeningChange?.(true);
 
@@ -70,8 +76,6 @@ export function useCoraVoice({
       transcriptHandledRef.current = true;
       onTranscript(stt.transcript);
     }
-    // Do NOT call onListeningChange(false) here — causes infinite recursion
-    // when parent wires onListeningChange -> handleListeningEnd
   }, [stt.transcript, onTranscript]);
 
   return {
