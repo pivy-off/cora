@@ -32,11 +32,13 @@ export type DraftEmailIntent = {
   isFollowUp?: boolean;
 };
 
+export type ContactSource = "gmail" | "memory" | "mock" | "manual";
+
 export type Contact = {
   id: string;
   name: string;
   email: string;
-  source?: "mock" | "gmail" | "memory";
+  source?: ContactSource;
 };
 
 export type GeneratedEmail = {
@@ -86,6 +88,8 @@ export type DailyBriefingData = {
   deadlines?: DailyBriefingDeadline[];
   source: "mock" | "calendar";
 };
+
+export type TrustLevel = "low" | "medium" | "high";
 
 export type ActionCardData = {
   recipientName: string;
