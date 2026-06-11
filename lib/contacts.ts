@@ -2,12 +2,12 @@ import type { Contact } from "./types";
 
 /** Mock contacts for V1. Replace with Google Contacts API search later. */
 export const MOCK_CONTACTS: Contact[] = [
-  { id: "1", name: "Sabrina Moser", email: "sabrina.moser@example.com" },
-  { id: "2", name: "Kadija Ismail", email: "kadija.ismail@example.com" },
-  { id: "3", name: "Basant Phuyal", email: "basant.phuyal@example.com" },
-  { id: "4", name: "Nicole Ingold", email: "nicole.ingold@example.com" },
-  { id: "5", name: "Rashmi Capece", email: "rashmi.capece@example.com" },
-  { id: "6", name: "Celeste Faaiuaso", email: "celeste.faaiuaso@example.com" },
+  { id: "1", name: "Sabrina Moser", email: "sabrina.moser@example.com", source: "mock" },
+  { id: "2", name: "Kadija Ismail", email: "kadija.ismail@example.com", source: "mock" },
+  { id: "3", name: "Basant Phuyal", email: "basant.phuyal@example.com", source: "mock" },
+  { id: "4", name: "Nicole Ingold", email: "nicole.ingold@example.com", source: "mock" },
+  { id: "5", name: "Rashmi Capece", email: "rashmi.capece@example.com", source: "mock" },
+  { id: "6", name: "Celeste Faaiuaso", email: "celeste.faaiuaso@example.com", source: "mock" },
 ];
 
 function normalize(s: string): string {
@@ -22,7 +22,11 @@ export function searchContacts(query: string): Contact[] {
   return MOCK_CONTACTS.filter((c) => {
     const name = normalize(c.name);
     const parts = q.split(" ");
-    return parts.every((p) => name.includes(p));
+    return parts.every(
+      (p) =>
+        name.split(" ").some((token) => token === p || token.startsWith(p)) ||
+        name === q
+    );
   }).sort((a, b) => {
     const aName = normalize(a.name);
     const bName = normalize(b.name);

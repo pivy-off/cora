@@ -1,22 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  --cora-bg: #f4f6fa;
-  --cora-bg-subtle: rgba(255, 255, 255, 0.45);
-  --cora-glass: rgba(255, 255, 255, 0.55);
-  --cora-glass-border: rgba(255, 255, 255, 0.65);
+  --cora-bg: #f6f8fb;
+  --cora-bg-subtle: rgba(255, 255, 255, 0.42);
+  --cora-glass: rgba(255, 255, 255, 0.58);
+  --cora-glass-elevated: rgba(255, 255, 255, 0.72);
+  --cora-glass-border: rgba(255, 255, 255, 0.78);
+  --cora-glass-border-subtle: rgba(255, 255, 255, 0.45);
   --cora-silver: #e8ecf2;
-  --cora-blue: #5b8fb8;
+  --cora-blue: #4a7fa8;
   --cora-blue-soft: #9ec5e8;
-  --cora-cyan: #7ec8e3;
+  --cora-cyan: #6ebee0;
   --cora-lavender: #b8b4e8;
-  --cora-mint: #8fd4b8;
-  --cora-text: #1c2330;
-  --cora-text-muted: #5c6678;
-  --cora-shadow: 0 12px 40px rgba(28, 35, 48, 0.08);
-  --cora-shadow-orb: 0 8px 32px rgba(94, 168, 216, 0.35);
-  --cora-glow: 0 0 48px rgba(126, 200, 227, 0.25);
+  --cora-mint: #7ecbab;
+  --cora-text: #15202b;
+  --cora-text-secondary: #3d4a5c;
+  --cora-text-muted: #6b7789;
+  --cora-shadow-sm: 0 4px 16px rgba(21, 32, 43, 0.04);
+  --cora-shadow: 0 16px 48px rgba(21, 32, 43, 0.07);
+  --cora-shadow-lg: 0 24px 64px rgba(21, 32, 43, 0.09);
+  --cora-shadow-orb: 0 8px 28px rgba(94, 168, 216, 0.28);
+  --cora-glow: 0 0 56px rgba(126, 200, 227, 0.22);
   --cora-radius: 28px;
+  --cora-radius-sm: 20px;
   --cora-orb-size: 52px;
 }
 
@@ -44,57 +50,133 @@ body {
     "Segoe UI",
     sans-serif;
   -webkit-font-smoothing: antialiased;
-  letter-spacing: -0.015em;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.018em;
+  font-feature-settings: "kern" 1, "liga" 1;
 }
 
 .cora-gradient-bg {
   background: linear-gradient(
-    165deg,
-    #fafbfd 0%,
-    #eef3fa 30%,
-    #ebe9f6 55%,
-    #f2f6fb 80%,
-    #f8fafc 100%
+    168deg,
+    #fcfdfe 0%,
+    #f3f6fb 22%,
+    #eef2f9 45%,
+    #ebe8f4 68%,
+    #f4f7fb 100%
   );
 }
 
+/* Layered liquid glass */
 .glass-panel {
   background: var(--cora-glass);
-  backdrop-filter: blur(28px) saturate(1.5);
-  -webkit-backdrop-filter: blur(28px) saturate(1.5);
+  backdrop-filter: blur(40px) saturate(1.65);
+  -webkit-backdrop-filter: blur(40px) saturate(1.65);
   border: 1px solid var(--cora-glass-border);
   box-shadow: var(--cora-shadow);
 }
 
-.glass-sheet {
-  background: rgba(255, 255, 255, 0.52);
-  backdrop-filter: blur(32px) saturate(1.6);
-  -webkit-backdrop-filter: blur(32px) saturate(1.6);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+.glass-card {
+  position: relative;
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.52) 100%
+  );
+  backdrop-filter: blur(44px) saturate(1.7);
+  -webkit-backdrop-filter: blur(44px) saturate(1.7);
+  border: 1px solid var(--cora-glass-border);
   box-shadow:
-    0 12px 40px rgba(28, 35, 48, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    var(--cora-shadow-lg),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.glass-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.35) 0%,
+    transparent 38%
+  );
+  pointer-events: none;
+}
+
+.glass-sheet {
+  background: rgba(255, 255, 255, 0.48);
+  backdrop-filter: blur(36px) saturate(1.55);
+  -webkit-backdrop-filter: blur(36px) saturate(1.55);
+  border: 1px solid var(--cora-glass-border-subtle);
+  box-shadow:
+    var(--cora-shadow-sm),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .glass-pill {
-  background: rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: var(--cora-shadow-sm);
 }
 
 .glass-button-primary {
-  background: linear-gradient(135deg, #6ba3cc 0%, #7ec8e3 50%, #8fd4b8 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(110, 190, 224, 0.95) 0%,
+    rgba(90, 168, 200, 0.92) 100%
+  );
   color: white;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  box-shadow: 0 4px 20px rgba(94, 168, 216, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    0 4px 16px rgba(74, 127, 168, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.glass-button-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 20px rgba(74, 127, 168, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.glass-button-primary:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .glass-button-secondary {
-  background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
   color: var(--cora-text);
+}
+
+.cora-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cora-blue);
+}
+
+.cora-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cora-text-muted);
+}
+
+.cora-idle-prompt {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  color: var(--cora-text-muted);
 }
 
 @keyframes blob-float {
@@ -103,10 +185,28 @@ body {
     transform: translate(0, 0) scale(1);
   }
   50% {
-    transform: translate(12px, -18px) scale(1.05);
+    transform: translate(10px, -14px) scale(1.04);
+  }
+}
+
+@keyframes orb-breathe {
+  0%,
+  100% {
+    box-shadow:
+      var(--cora-shadow-orb),
+      0 0 28px rgba(126, 200, 227, 0.28);
+  }
+  50% {
+    box-shadow:
+      var(--cora-shadow-orb),
+      0 0 40px rgba(126, 200, 227, 0.38);
   }
 }
 
 .blob {
-  animation: blob-float 18s ease-in-out infinite;
+  animation: blob-float 22s ease-in-out infinite;
+}
+
+.orb-breathe {
+  animation: orb-breathe 4s ease-in-out infinite;
 }

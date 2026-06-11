@@ -15,7 +15,7 @@ export function OrbStatus({ label }: OrbStatusProps) {
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
-          className="pointer-events-none fixed bottom-[calc(6rem+var(--cora-orb-size))] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium text-[var(--cora-text)] glass-pill"
+          className="glass-pill pointer-events-none fixed bottom-[calc(5.5rem+var(--cora-orb-size))] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap px-4 py-1.5 text-[13px] font-medium tracking-[-0.01em] text-[var(--cora-text-secondary)]"
           role="status"
         >
           {label}

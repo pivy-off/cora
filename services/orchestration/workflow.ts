@@ -1,12 +1,12 @@
 import type {
-  ActionCardData,
   Contact,
   DailyBriefingData,
   DraftEmailIntent,
   MemoryInteraction,
   WorkflowResult,
 } from "@/lib/types";
-import { findBestContact, MOCK_CONTACTS, searchContacts } from "@/lib/contacts";
+import { isRealRecipientEmail } from "@/lib/emailValidation";
+import { parseJsonResponse } from "@/lib/fetchJson";
 import {
   mergeContextIntoIntent,
   resolveContext,
@@ -14,16 +14,28 @@ import {
 } from "@/lib/context";
 import {
   getConversationContext,
-  getInteractionById,
   getPreferredTone,
 } from "@/lib/memory";
 import { loadPreferences } from "@/lib/storage";
+import { inferToneForRecipient } from "@/lib/toneInference";
+import {
+  formatBriefingTaskSummary,
+  generateBriefingTaskSummary,
+} from "@/lib/taskRecall";
+import {
+  continueAdaptiveEmailFlow,
+  runAdaptiveEmailWorkflow,
+} from "./adaptiveEmailFlow";
 
 export type WorkflowInput = {
   transcript: string;
   priorIntent?: DraftEmailIntent;
   memoryContext?: MemoryInteraction[];
   gmailContacts?: Contact[];
+  gmailConnected?: boolean;
+  resolvedContact?: Contact;
+  /** True when answering an in-progress email clarify step */
+  isEmailContinuation?: boolean;
   onPhase?: (phase: "intent" | "generate") => void;
 };
 
@@ -46,22 +58,26 @@ export async function runIntentPhase(
     }),
   });
 
+  const intentPayload = await parseJsonResponse<DraftEmailIntent & { error?: string }>(
+    res
+  );
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(
-      (body as { error?: string }).error ?? "Intent extraction failed"
-    );
+    throw new Error(intentPayload.error ?? "Intent extraction failed");
   }
 
-  let intent = mergeContextIntoIntent(
-    (await res.json()) as DraftEmailIntent,
-    resolution
-  );
+  let intent = mergeContextIntoIntent(intentPayload, resolution);
 
-  if (input.priorIntent) {
+  if (input.priorIntent && !input.resolvedContact) {
     intent = {
       ...input.priorIntent,
-      messageSummary: input.transcript,
+      messageSummary: input.transcript.trim(),
+      needsClarification: false,
+      clarifyingQuestion: null,
+    };
+  } else if (!input.priorIntent) {
+    intent = {
+      ...intent,
+      messageSummary: intent.messageSummary?.trim() ?? "",
       needsClarification: false,
       clarifyingQuestion: null,
     };
@@ -69,6 +85,7 @@ export async function runIntentPhase(
 
   if (!intent.tone || intent.tone === "professional") {
     intent.tone =
+      inferToneForRecipient(intent.recipientName) ||
       getPreferredTone(intent.recipientName) ||
       loadPreferences().preferredTone ||
       "professional";
@@ -77,60 +94,21 @@ export async function runIntentPhase(
   return { intent, speak: "Got it." };
 }
 
-export function resolveContact(
-  recipientName: string,
-  gmailContacts: Contact[] = []
-): Contact | null {
-  const q = recipientName.toLowerCase();
-  const fromGmail = gmailContacts.find((c) =>
-    c.name.toLowerCase().includes(q)
-  );
-  if (fromGmail) return fromGmail;
-
-  const memoryRecent = getConversationContext(recipientName)[0];
-  if (memoryRecent) {
-    return {
-      id: `mem_${memoryRecent.recipientEmail}`,
-      name: memoryRecent.recipientName,
-      email: memoryRecent.recipientEmail,
-      source: "memory",
-    };
-  }
-
-  return findBestContact(recipientName);
-}
-
+/** Real Gmail/recent contacts only — mock contacts are excluded. */
 export function mergeContactSources(gmailContacts: Contact[]): Contact[] {
-  const map = new Map<string, Contact>();
-  for (const c of MOCK_CONTACTS) map.set(c.email.toLowerCase(), c);
-  for (const c of gmailContacts) map.set(c.email.toLowerCase(), c);
-  return Array.from(map.values());
+  return gmailContacts.filter(
+    (c) => isRealRecipientEmail(c.email) && c.source !== "mock"
+  );
 }
 
-async function runEmailGenerationPhase(
-  contact: Contact,
+export async function continueEmailWithContact(
   intent: DraftEmailIntent,
-  contextSummary?: string
-): Promise<{ subject: string; body: string }> {
-  const res = await fetch("/api/generate-email", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      recipientName: contact.name,
-      messageSummary: intent.messageSummary,
-      tone: intent.tone,
-      context: contextSummary,
-      isFollowUp: intent.isFollowUp,
-    }),
+  contact: Contact,
+  input: WorkflowInput
+): Promise<WorkflowResult> {
+  return continueAdaptiveEmailFlow(intent, contact, input, {
+    recordContact: contact.source === "manual",
   });
-
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(
-      (body as { error?: string }).error ?? "Email generation failed"
-    );
-  }
-  return res.json();
 }
 
 async function runDailyBriefingPhase(userName: string): Promise<WorkflowResult> {
@@ -140,18 +118,36 @@ async function runDailyBriefingPhase(userName: string): Promise<WorkflowResult> 
     body: JSON.stringify({ userName }),
   });
 
+  const briefing = await parseJsonResponse<DailyBriefingData & { error?: string }>(res);
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(
-      (body as { error?: string }).error ?? "Daily briefing failed"
-    );
+    throw new Error(briefing.error ?? "Daily briefing failed");
   }
 
-  const briefing = (await res.json()) as DailyBriefingData;
+  const taskSummary = generateBriefingTaskSummary();
+  const taskLines = formatBriefingTaskSummary(taskSummary);
+  const mergedPriorities = [
+    ...taskLines,
+    ...briefing.priorities,
+  ].filter(Boolean);
+
+  const hasContent =
+    briefing.events.length > 0 ||
+    mergedPriorities.length > 0 ||
+    (briefing.deadlines?.length ?? 0) > 0;
+
+  const enrichedBriefing: DailyBriefingData = {
+    ...briefing,
+    priorities:
+      mergedPriorities.length > 0
+        ? mergedPriorities
+        : hasContent
+          ? briefing.priorities
+          : ["Your calendar looks light right now. I can still help you plan the day."],
+  };
 
   return {
     type: "daily_briefing",
-    briefing,
+    briefing: enrichedBriefing,
     intent: {
       action: "daily_briefing",
       recipientName: "",
@@ -164,72 +160,30 @@ async function runDailyBriefingPhase(userName: string): Promise<WorkflowResult> 
   };
 }
 
-async function runEmailWorkflowFromIntent(
-  intent: DraftEmailIntent,
-  input: WorkflowInput
-): Promise<WorkflowResult> {
-  if (intent.action === "schedule_meeting") {
-    return {
-      type: "error",
-      message: "Calendar scheduling is coming soon. Try an email for now.",
-    };
-  }
-
-  if (!intent.recipientName?.trim()) {
-    return {
-      type: "error",
-      message: "I didn't catch who to email. Try again?",
-    };
-  }
-
-  if (intent.needsClarification && intent.clarifyingQuestion) {
-    return {
-      type: "clarify",
-      question: intent.clarifyingQuestion,
-      intent,
-    };
-  }
-
-  const contact = resolveContact(
-    intent.recipientName,
-    input.gmailContacts ?? []
-  );
-
-  if (!contact) {
-    return {
-      type: "error",
-      message: `I couldn't find ${intent.recipientName} in your contacts.`,
-    };
-  }
-
-  const prior = intent.contextInteractionId
-    ? getInteractionById(intent.contextInteractionId)
-    : getConversationContext(intent.recipientName)[0];
-
-  input.onPhase?.("generate");
-
-  const email = await runEmailGenerationPhase(
-    contact,
-    intent,
-    prior
-      ? `Prior interaction: ${prior.messageSummary} (${prior.tone})`
-      : undefined
-  );
-
-  const card: ActionCardData = {
-    recipientName: contact.name,
-    recipientEmail: contact.email,
-    subject: email.subject,
-    body: email.body,
-    tone: intent.tone,
-  };
-
-  return { type: "action_card", card, intent };
+async function runEmailWorkflow(input: WorkflowInput): Promise<WorkflowResult> {
+  const { intent } = await runIntentPhase(input);
+  return runAdaptiveEmailWorkflow(intent, input);
 }
 
+/**
+ * Adaptive email orchestrator — daily briefing or adaptive email workflow.
+ * Top-level intent routing added in a follow-up commit.
+ */
 export async function runCoraWorkflow(
   input: WorkflowInput
 ): Promise<WorkflowResult> {
+  if (input.priorIntent && input.isEmailContinuation) {
+    return runEmailWorkflow(input);
+  }
+
+  if (input.resolvedContact && input.priorIntent) {
+    return continueEmailWithContact(
+      input.priorIntent,
+      input.resolvedContact,
+      input
+    );
+  }
+
   const { intent } = await runIntentPhase(input);
 
   if (intent.action === "daily_briefing") {
@@ -237,7 +191,7 @@ export async function runCoraWorkflow(
     return runDailyBriefingPhase(userName);
   }
 
-  return runEmailWorkflowFromIntent(intent, input);
+  return runAdaptiveEmailWorkflow(intent, input);
 }
 
 export async function runFullEmailWorkflow(
@@ -245,5 +199,3 @@ export async function runFullEmailWorkflow(
 ): Promise<WorkflowResult> {
   return runCoraWorkflow(input);
 }
-
-export { searchContacts };

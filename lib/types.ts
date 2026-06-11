@@ -2,9 +2,14 @@ export type OrbVisualState = "idle" | "listening" | "thinking" | "speaking" | "d
 
 export type CoraFlowState =
   | "idle"
-  | "listening"
-  | "processing_intent"
-  | "clarifying"
+  | "assistant_greeting"
+  | "listening_for_command"
+  | "resolving_contact"
+  | "confirming_contact"
+  | "asking_for_email"
+  | "asking_for_message"
+  | "disambiguating"
+  | "inferring_tone"
   | "generating_email"
   | "awaiting_confirmation"
   | "creating_draft"
@@ -59,10 +64,9 @@ export type MockDraft = {
 
 export type OrbPosition = { x: number; y: number };
 
+export type DockEdge = "left" | "right" | "top" | "bottom" | null;
 
 export type CoraTtsProvider = "auto" | "browser" | "openai";
-
-export type DockEdge = "left" | "right" | "top" | "bottom" | null;
 
 export type UserPreferences = {
   assistantName: string;
@@ -102,6 +106,10 @@ export type ActionCardData = {
   subject: string;
   body: string;
   tone: string;
+  contactSource: ContactSource;
+  isDemoContact: boolean;
+  trustLevel?: TrustLevel;
+  toneInferred?: boolean;
 };
 
 /** Stored interaction for memory + context */
@@ -178,6 +186,7 @@ export type RelationshipMemoryStore = {
   relationships: RelationshipRecord[];
 };
 
+/** Enriched relationship info for resolution and future voice prompts */
 export type ResolvedRelationship = {
   id: string;
   name: string;
@@ -270,6 +279,7 @@ export type UpdateTaskInput = Partial<
 export type TaskCaptureResult = {
   task: TaskRecord;
   created: boolean;
+  /** Set when an existing open task was matched and touched */
   matchedExisting?: boolean;
 };
 
@@ -282,7 +292,14 @@ export type BriefingTaskSummary = {
 export type ClarifyKind = "message" | "email" | "yes_no";
 
 export type WorkflowResult =
-  | { type: "clarify"; question: string; intent: DraftEmailIntent }
+  | {
+      type: "clarify";
+      question: string;
+      intent: DraftEmailIntent;
+      clarifyKind?: ClarifyKind;
+      pendingContact?: Contact;
+    }
+  | { type: "disambiguate"; question: string; candidates: Contact[]; intent: DraftEmailIntent }
   | { type: "error"; message: string }
   | { type: "action_card"; card: ActionCardData; intent: DraftEmailIntent }
   | { type: "daily_briefing"; briefing: DailyBriefingData; intent: DraftEmailIntent }

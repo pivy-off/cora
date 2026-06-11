@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { getErrorMessage } from "@/lib/coraError";
 import type {
   ActionCardData,
+  ClarifyKind,
   Contact,
   CoraFlowState,
   DailyBriefingData,
@@ -27,6 +28,11 @@ type CoraState = {
   dailyBriefing: DailyBriefingData | null;
   pendingIntent: DraftEmailIntent | null;
   clarifyQuestion: string | null;
+  clarifyKind: ClarifyKind | null;
+  contactCandidates: Contact[];
+  disambiguateQuestion: string | null;
+  pendingContact: Contact | null;
+  resolvedContact: Contact | null;
   gmailContacts: Contact[];
   gmailConnected: boolean;
   gmailConfigured: boolean;
@@ -52,6 +58,11 @@ type CoraState = {
   setDailyBriefing: (briefing: DailyBriefingData | null) => void;
   setPendingIntent: (intent: DraftEmailIntent | null) => void;
   setClarifyQuestion: (q: string | null) => void;
+  setClarifyKind: (kind: ClarifyKind | null) => void;
+  setContactCandidates: (candidates: Contact[]) => void;
+  setDisambiguateQuestion: (question: string | null) => void;
+  setPendingContact: (contact: Contact | null) => void;
+  setResolvedContact: (contact: Contact | null) => void;
   setGmailContacts: (contacts: Contact[]) => void;
   setGmailAuth: (
     connected: boolean,
@@ -70,6 +81,8 @@ type CoraState = {
   setVoiceEnabled: (enabled: boolean) => void;
   setSoundsEnabled: (enabled: boolean) => void;
   resetWorkflow: () => void;
+  /** Clear email/briefing workflow artifacts before a fresh top-level command */
+  clearStaleWorkflowState: () => void;
 };
 
 export const useCoraStore = create<CoraState>((set) => ({
@@ -81,6 +94,11 @@ export const useCoraStore = create<CoraState>((set) => ({
   dailyBriefing: null,
   pendingIntent: null,
   clarifyQuestion: null,
+  clarifyKind: null,
+  contactCandidates: [],
+  disambiguateQuestion: null,
+  pendingContact: null,
+  resolvedContact: null,
   gmailContacts: [],
   gmailConnected: false,
   gmailConfigured: false,
@@ -112,6 +130,11 @@ export const useCoraStore = create<CoraState>((set) => ({
   setDailyBriefing: (dailyBriefing) => set({ dailyBriefing }),
   setPendingIntent: (pendingIntent) => set({ pendingIntent }),
   setClarifyQuestion: (clarifyQuestion) => set({ clarifyQuestion }),
+  setClarifyKind: (clarifyKind) => set({ clarifyKind }),
+  setContactCandidates: (contactCandidates) => set({ contactCandidates }),
+  setDisambiguateQuestion: (disambiguateQuestion) => set({ disambiguateQuestion }),
+  setPendingContact: (pendingContact) => set({ pendingContact }),
+  setResolvedContact: (resolvedContact) => set({ resolvedContact }),
   setGmailContacts: (gmailContacts) => set({ gmailContacts }),
   setGmailAuth: (gmailConnected, gmailEmail, gmailConfigured) =>
     set((state) => {
@@ -147,6 +170,26 @@ export const useCoraStore = create<CoraState>((set) => ({
       dailyBriefing: null,
       pendingIntent: null,
       clarifyQuestion: null,
+      clarifyKind: null,
+      contactCandidates: [],
+      disambiguateQuestion: null,
+      pendingContact: null,
+      resolvedContact: null,
+      errorMessage: null,
+      showTextFallback: false,
+      draftLoading: false,
+    }),
+  clearStaleWorkflowState: () =>
+    set({
+      actionCard: null,
+      dailyBriefing: null,
+      pendingIntent: null,
+      clarifyQuestion: null,
+      clarifyKind: null,
+      contactCandidates: [],
+      disambiguateQuestion: null,
+      pendingContact: null,
+      resolvedContact: null,
       errorMessage: null,
       showTextFallback: false,
       draftLoading: false,

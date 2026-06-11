@@ -67,12 +67,9 @@ export function AuthStatusBadge({
 
   if (status === "unconfigured") {
     return (
-      <div className="glass-pill flex max-w-xs flex-col items-center gap-1 rounded-2xl px-4 py-2 text-center">
-        <span className="text-xs font-medium text-[var(--cora-text)]">Demo mode</span>
-        <span className="text-[10px] leading-relaxed text-[var(--cora-text-muted)]">
-          Full voice workflow without Gmail. Connect when OAuth is configured.
-        </span>
-      </div>
+      <span className="glass-pill rounded-full px-3 py-1 text-[11px] font-medium text-[var(--cora-text-muted)]">
+        Demo
+      </span>
     );
   }
 

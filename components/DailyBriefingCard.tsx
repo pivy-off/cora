@@ -8,111 +8,135 @@ type DailyBriefingCardProps = {
   onDismiss: () => void;
 };
 
+function formatTodayDate(): string {
+  return new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
 export function DailyBriefingCard({ briefing, onDismiss }: DailyBriefingCardProps) {
   return (
     <motion.div
-      className="fixed bottom-6 left-1/2 z-40 w-[min(440px,calc(100vw-1.5rem))] -translate-x-1/2 pb-[env(safe-area-inset-bottom)]"
-      initial={{ opacity: 0, y: 28, scale: 0.98 }}
+      className="fixed bottom-6 left-1/2 z-40 w-[min(420px,calc(100vw-1.5rem))] -translate-x-1/2 pb-[env(safe-area-inset-bottom)]"
+      initial={{ opacity: 0, y: 32, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 20, scale: 0.98 }}
-      transition={{ type: "spring", damping: 28, stiffness: 340 }}
+      exit={{ opacity: 0, y: 24, scale: 0.98 }}
+      transition={{ type: "spring", damping: 32, stiffness: 380 }}
       role="dialog"
       aria-labelledby="briefing-card-title"
     >
-      <div className="glass-panel overflow-hidden rounded-[28px]">
-        <div className="border-b border-white/50 px-6 py-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--cora-blue)]">
-            Daily briefing
+      <div className="glass-card overflow-hidden rounded-[var(--cora-radius)]">
+        {/* Greeting hero */}
+        <div className="relative px-7 pt-7 pb-6">
+          <p className="cora-label">Today</p>
+          <p className="mt-2 text-[13px] font-medium text-[var(--cora-text-muted)]">
+            {formatTodayDate()}
           </p>
-          <p
+          <h2
             id="briefing-card-title"
-            className="mt-1 text-lg font-semibold tracking-tight text-[var(--cora-text)]"
+            className="mt-3 text-[22px] font-semibold leading-tight tracking-[-0.03em] text-[var(--cora-text)]"
           >
             {briefing.greeting}
-          </p>
-          <p className="mt-1 text-sm text-[var(--cora-text-muted)]">Today you have:</p>
+          </h2>
         </div>
 
-        <div className="space-y-5 px-6 py-5">
-          <ul className="space-y-2.5">
+        <div className="mx-5 h-px bg-gradient-to-r from-transparent via-white/70 to-transparent" />
+
+        {/* Schedule */}
+        <section className="px-7 py-6">
+          <h3 className="cora-section-label">Schedule</h3>
+          <ul className="mt-4 space-y-0">
             {briefing.events.map((event, i) => (
-              <li key={`${event.title}-${i}`} className="flex items-start gap-3">
-                <span
-                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
-                  style={{ background: "var(--cora-cyan)" }}
-                />
-                <span className="text-[15px] leading-snug text-[var(--cora-text)]">
+              <li
+                key={`${event.title}-${i}`}
+                className="flex gap-4 border-b border-white/35 py-3.5 last:border-0 last:pb-0 first:pt-0"
+              >
+                <div className="w-14 shrink-0 pt-0.5 text-right">
                   {event.time ? (
-                    <>
-                      <span className="font-medium">{event.title}</span>
-                      <span className="text-[var(--cora-text-muted)]"> at {event.time}</span>
-                    </>
+                    <span className="text-[13px] font-medium tabular-nums text-[var(--cora-text-secondary)]">
+                      {event.time}
+                    </span>
                   ) : (
-                    event.title
+                    <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--cora-text-muted)]">
+                      All day
+                    </span>
                   )}
-                </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-medium leading-snug tracking-[-0.01em] text-[var(--cora-text)]">
+                    {event.title}
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
+        </section>
 
-          {briefing.priorities.length > 0 && (
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--cora-text-muted)]">
-                Your top priorities
-              </p>
-              <ol className="mt-2.5 space-y-2">
+        {briefing.priorities.length > 0 && (
+          <>
+            <div className="mx-5 h-px bg-gradient-to-r from-transparent via-white/70 to-transparent" />
+            <section className="px-7 py-6">
+              <h3 className="cora-section-label">Priorities</h3>
+              <ol className="mt-4 space-y-2.5">
                 {briefing.priorities.map((priority, i) => (
                   <li
                     key={priority}
-                    className="flex items-baseline gap-2.5 text-[15px] text-[var(--cora-text)]"
+                    className="flex items-center gap-3 rounded-2xl bg-white/30 px-3.5 py-2.5"
                   >
-                    <span className="text-xs font-semibold tabular-nums text-[var(--cora-blue)]">
-                      {i + 1}.
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/55 text-[11px] font-semibold tabular-nums text-[var(--cora-blue)]">
+                      {i + 1}
                     </span>
-                    {priority}
+                    <span className="text-[15px] leading-snug text-[var(--cora-text)]">
+                      {priority}
+                    </span>
                   </li>
                 ))}
               </ol>
-            </div>
-          )}
+            </section>
+          </>
+        )}
 
-          {briefing.deadlines && briefing.deadlines.length > 0 && (
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--cora-text-muted)]">
-                Upcoming deadlines
-              </p>
-              <ul className="mt-2.5 space-y-2">
+        {briefing.deadlines && briefing.deadlines.length > 0 && (
+          <>
+            <div className="mx-5 h-px bg-gradient-to-r from-transparent via-white/70 to-transparent" />
+            <section className="px-7 py-6">
+              <h3 className="cora-section-label">Deadlines</h3>
+              <ul className="mt-4 space-y-2">
                 {briefing.deadlines.map((deadline) => (
                   <li
                     key={deadline.title}
-                    className="flex items-center justify-between gap-3 text-sm text-[var(--cora-text)]"
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-white/25 px-3.5 py-2.5"
                   >
-                    <span>{deadline.title}</span>
+                    <span className="text-[14px] text-[var(--cora-text)]">
+                      {deadline.title}
+                    </span>
                     {deadline.due && (
-                      <span className="glass-pill shrink-0 rounded-full px-2.5 py-0.5 text-xs text-[var(--cora-text-muted)]">
+                      <span className="glass-pill shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[var(--cora-text-muted)]">
                         {deadline.due}
                       </span>
                     )}
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-        </div>
+            </section>
+          </>
+        )}
 
-        <div className="flex gap-2 border-t border-white/50 bg-white/25 px-4 py-4">
+        <div className="border-t border-white/40 bg-white/20 px-5 py-4">
           <button
             type="button"
             onClick={onDismiss}
-            className="glass-button-primary flex-1 rounded-full py-3 text-sm font-semibold"
+            className="glass-button-primary w-full rounded-full py-3 text-[15px] font-semibold tracking-[-0.01em]"
           >
             Got it
           </button>
         </div>
 
         {briefing.source === "mock" && (
-          <p className="border-t border-white/40 px-6 pb-4 text-center text-[11px] text-[var(--cora-text-muted)]">
-            Demo schedule · connect Google Calendar for live events
+          <p className="px-7 pb-4 text-center text-[11px] leading-relaxed text-[var(--cora-text-muted)]">
+            Connect Google Calendar for live events
           </p>
         )}
       </div>

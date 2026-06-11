@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DockEdge, OrbVisualState } from "@/lib/types";
 import { Waveform } from "./Waveform";
 
-const ORB_SIZE = 52;
+const ORB_SIZE = 52; /* matches --cora-orb-size */
 const EDGE_THRESHOLD = 24;
 const HIDE_THRESHOLD = 8;
 
@@ -194,17 +194,29 @@ export function CoraOrb({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         disabled={disabled}
-        className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cora-cyan)]/50 disabled:opacity-50"
+        className={`relative flex h-full w-full items-center justify-center overflow-hidden rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cora-cyan)]/40 disabled:opacity-50 ${
+          visualState === "idle" && !isDragging ? "orb-breathe" : ""
+        }`}
         style={{
           background:
-            "linear-gradient(145deg, rgba(255,255,255,0.85) 0%, rgba(158,197,232,0.55) 45%, rgba(184,180,232,0.45) 100%)",
-          backdropFilter: "blur(20px)",
-          WebkitBackdropFilter: "blur(20px)",
-          border: "1px solid rgba(255,255,255,0.75)",
-          boxShadow: `var(--cora-shadow-orb), 0 0 ${32 * glowIntensity}px rgba(126,200,227,0.35)`,
+            "linear-gradient(155deg, rgba(255,255,255,0.92) 0%, rgba(168,210,240,0.62) 42%, rgba(196,188,232,0.48) 100%)",
+          backdropFilter: "blur(24px) saturate(1.5)",
+          WebkitBackdropFilter: "blur(24px) saturate(1.5)",
+          border: "1px solid rgba(255,255,255,0.82)",
+          boxShadow:
+            visualState === "idle"
+              ? undefined
+              : `var(--cora-shadow-orb), 0 0 ${36 * glowIntensity}px rgba(126,200,227,0.38)`,
         }}
         aria-label={visualState === "listening" ? "Cora is listening" : "Tap Cora"}
       >
+        <span
+          className="pointer-events-none absolute inset-[2px] rounded-full"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(255,255,255,0.55) 0%, transparent 52%)",
+          }}
+        />
         {visualState === "thinking" && (
           <motion.div
             className="pointer-events-none absolute inset-0 rounded-full opacity-40"

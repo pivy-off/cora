@@ -151,10 +151,7 @@ export function mockExtractIntent(transcript: string): DraftEmailIntent {
     };
   }
 
-  const needsClarification =
-    Boolean(recipientName) &&
-    !messageSummary.trim() &&
-    action !== "schedule_meeting";
+  const needsClarification = false;
 
   return {
     action,
@@ -162,9 +159,7 @@ export function mockExtractIntent(transcript: string): DraftEmailIntent {
     tone,
     messageSummary,
     needsClarification,
-    clarifyingQuestion: needsClarification
-      ? `What would you like to tell ${recipientName.split(" ")[0] || recipientName}?`
-      : null,
+    clarifyingQuestion: null,
     isFollowUp,
     contextInteractionId: null,
   };
