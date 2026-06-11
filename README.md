@@ -75,6 +75,21 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+### Known dev issue: `Runtime Error [object Event]`
+
+If Next.js shows `Runtime Error [object Event]`, especially after build/dev conflicts, it may be a corrupted `.next` cache or a failed webpack chunk load.
+
+**Fix:**
+
+```bash
+# Stop the dev server (Ctrl+C), then:
+rm -rf .next && npm run dev
+```
+
+**Avoid:** Don't run `npm run build` while `npm run dev` is still running — stop dev first, build, then restart.
+
+Check the browser console for `Cora Debug:` logs if the error persists; they point to the failed chunk or resource.
+
 ### Demo mode (no setup)
 
 Works out of the box:
