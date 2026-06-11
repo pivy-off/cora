@@ -1,12 +1,25 @@
 import type { AuthStatus } from "@/store/coraStore";
+import { fetchJsonSafe } from "@/lib/fetchJson";
 
 export async function connectGmail(): Promise<{
   ok: boolean;
   status: AuthStatus;
   message: string;
 }> {
-  const statusRes = await fetch("/api/auth/status");
-  const status = await statusRes.json();
+  const result = await fetchJsonSafe<{
+    configured?: boolean;
+    message?: string;
+  }>("/api/auth/status");
+
+  if (!result.ok) {
+    return {
+      ok: false,
+      status: "failed",
+      message: result.error,
+    };
+  }
+
+  const status = result.data;
 
   if (!status.configured) {
     return {

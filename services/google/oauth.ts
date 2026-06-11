@@ -13,7 +13,16 @@ export const CALENDAR_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
 ];
 
-export const ALL_SCOPES = [...GMAIL_SCOPES, ...CALENDAR_SCOPES];
+/** Google People API — read saved contacts (contact resolution; fetch not implemented yet) */
+export const CONTACTS_SCOPES = [
+  "https://www.googleapis.com/auth/contacts.readonly",
+];
+
+export const ALL_SCOPES = [
+  ...GMAIL_SCOPES,
+  ...CALENDAR_SCOPES,
+  ...CONTACTS_SCOPES,
+];
 
 /** Resolve redirect URI — prefers env, falls back to request origin */
 export function getRedirectUri(origin?: string): string {
