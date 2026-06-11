@@ -1,11 +1,21 @@
 "use client";
 
+import { useEffect, useMemo } from "react";
+import { getErrorMessage, logCoraError } from "@/lib/coraError";
+
 export default function Error({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const message = useMemo(() => getErrorMessage(error), [error]);
+
+  useEffect(() => {
+    logCoraError(error, "app/error.tsx boundary");
+  }, [error]);
+
   return (
     <main className="cora-gradient-bg flex min-h-[100dvh] flex-col items-center justify-center px-6">
       <div className="glass-panel max-w-sm rounded-[28px] p-8 text-center">
@@ -16,8 +26,13 @@ export default function Error({
           Something went wrong
         </h1>
         <p className="mt-2 text-sm text-[var(--cora-text-muted)]">
-          The app hit an unexpected error. You can try again.
+          {message}
         </p>
+        {error.digest && (
+          <p className="mt-2 text-[11px] text-[var(--cora-text-muted)]">
+            Ref: {error.digest}
+          </p>
+        )}
         <button
           type="button"
           onClick={reset}

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { CoraErrorInstrumentation } from "@/components/CoraErrorInstrumentation";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
@@ -35,7 +36,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="cora-gradient-bg antialiased">{children}</body>
+      <body className="cora-gradient-bg antialiased">
+        <CoraErrorInstrumentation />
+        {children}
+      </body>
     </html>
   );
 }
