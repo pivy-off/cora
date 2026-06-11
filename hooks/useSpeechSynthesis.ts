@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CORA_BROWSER_UTTERANCE,
+  pickCoraBrowserVoice,
+  resolveTtsProvider,
+  type CoraTtsProvider,
+} from "@/lib/coraVoiceProfile";
+import { forSpeech } from "@/lib/spokenCopy";
 import { extractSpeechErrorCode } from "@/lib/speechErrors";
+import { loadPreferences } from "@/lib/storage";
 
 type SpeakOptions = {
   onStart?: () => void;
@@ -10,7 +18,7 @@ type SpeakOptions = {
   pitch?: number;
 };
 
-function waitForVoices(timeoutMs = 800): Promise<SpeechSynthesisVoice[]> {
+function waitForVoices(timeoutMs = 1200): Promise<SpeechSynthesisVoice[]> {
   return new Promise((resolve) => {
     if (typeof window === "undefined") {
       resolve([]);
@@ -38,9 +46,11 @@ function waitForVoices(timeoutMs = 800): Promise<SpeechSynthesisVoice[]> {
 export function useSpeechSynthesis(enabled: boolean) {
   const [speaking, setSpeaking] = useState(false);
   const [supported, setSupported] = useState(false);
+  const [openAiAvailable, setOpenAiAvailable] = useState(false);
   const queueRef = useRef<string[]>([]);
   const activeRef = useRef(false);
-  const voicesReadyRef = useRef(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     setSupported(
@@ -49,88 +59,153 @@ export function useSpeechSynthesis(enabled: boolean) {
   }, []);
 
   useEffect(() => {
-    if (!supported) return;
-    void waitForVoices().then(() => {
-      voicesReadyRef.current = true;
-    });
-  }, [supported]);
+    void fetch("/api/tts")
+      .then((r) => r.json())
+      .then((data: { available?: boolean }) => {
+        setOpenAiAvailable(Boolean(data.available));
+      })
+      .catch(() => setOpenAiAvailable(false));
+  }, []);
+
+  const cleanupAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  }, []);
 
   const cancel = useCallback(() => {
-    if (typeof window === "undefined") return;
-    window.speechSynthesis.cancel();
+    if (typeof window !== "undefined") {
+      window.speechSynthesis.cancel();
+    }
+    cleanupAudio();
     queueRef.current = [];
     activeRef.current = false;
     setSpeaking(false);
-  }, []);
+  }, [cleanupAudio]);
+
+  const speakBrowser = useCallback(
+    async (text: string, options?: SpeakOptions) => {
+      const voices = await waitForVoices();
+      const synth = window.speechSynthesis;
+      if (synth.paused) synth.resume();
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = options?.rate ?? CORA_BROWSER_UTTERANCE.rate;
+      utterance.pitch = options?.pitch ?? CORA_BROWSER_UTTERANCE.pitch;
+      utterance.volume = CORA_BROWSER_UTTERANCE.volume;
+
+      const voice = pickCoraBrowserVoice(voices);
+      if (voice) utterance.voice = voice;
+
+      await new Promise<void>((resolve) => {
+        utterance.onend = () => resolve();
+        utterance.onerror = (ev: SpeechSynthesisErrorEvent) => {
+          console.warn("Cora Debug: speech-synthesis error", {
+            code: extractSpeechErrorCode(ev),
+          });
+          resolve();
+        };
+        synth.speak(utterance);
+      });
+    },
+    []
+  );
+
+  const speakOpenAI = useCallback(
+    async (text: string): Promise<boolean> => {
+      try {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+        if (!res.ok) return false;
+
+        const blob = await res.blob();
+        cleanupAudio();
+        const url = URL.createObjectURL(blob);
+        objectUrlRef.current = url;
+
+        const audio = new Audio(url);
+        audioRef.current = audio;
+
+        await new Promise<void>((resolve, reject) => {
+          audio.onended = () => resolve();
+          audio.onerror = () => reject(new Error("audio playback failed"));
+          void audio.play().catch(reject);
+        });
+        return true;
+      } catch (e) {
+        console.warn("Cora Debug: OpenAI TTS fallback", e);
+        return false;
+      }
+    },
+    [cleanupAudio]
+  );
 
   const processQueue = useCallback(
     async (options?: SpeakOptions) => {
-      if (!supported || !enabled || queueRef.current.length === 0) {
+      if (!enabled || queueRef.current.length === 0) {
         activeRef.current = false;
         setSpeaking(false);
         options?.onEnd?.();
         return;
       }
 
-      const voices = await waitForVoices();
       const text = queueRef.current.shift()!;
       activeRef.current = true;
       setSpeaking(true);
       options?.onStart?.();
 
-      const synth = window.speechSynthesis;
-      if (synth.paused) synth.resume();
+      const prefs = loadPreferences();
+      const provider = resolveTtsProvider(
+        prefs.ttsProvider as CoraTtsProvider | undefined,
+        openAiAvailable
+      );
 
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = options?.rate ?? 1.05;
-      utterance.pitch = options?.pitch ?? 1;
-      utterance.volume = 0.9;
+      let spoken = false;
+      if (provider === "openai") {
+        spoken = await speakOpenAI(text);
+      }
+      if (!spoken && supported) {
+        await speakBrowser(text, options);
+      }
 
-      const preferred =
-        voices.find((v) => v.name.includes("Samantha")) ||
-        voices.find((v) => v.lang.startsWith("en") && v.localService) ||
-        voices.find((v) => v.lang.startsWith("en"));
-      if (preferred) utterance.voice = preferred;
-
-      utterance.onend = () => {
-        if (queueRef.current.length > 0) {
-          void processQueue(options);
-        } else {
-          activeRef.current = false;
-          setSpeaking(false);
-          options?.onEnd?.();
-        }
-      };
-
-      utterance.onerror = (ev: SpeechSynthesisErrorEvent) => {
-        const code = extractSpeechErrorCode(ev);
-        console.warn("Cora Debug: speech-synthesis error", { code });
+      if (queueRef.current.length > 0) {
+        await processQueue(options);
+      } else {
         activeRef.current = false;
         setSpeaking(false);
         options?.onEnd?.();
-      };
-
-      synth.speak(utterance);
+      }
     },
-    [supported, enabled]
+    [supported, enabled, openAiAvailable, speakBrowser, speakOpenAI]
   );
 
   const speak = useCallback(
     (text: string, options?: SpeakOptions) => {
-      if (!text.trim() || !supported || !enabled) {
+      if (!text.trim() || !enabled) {
         options?.onEnd?.();
         return;
       }
 
-      const short = text.length > 120 ? text.slice(0, 117) + "…" : text;
-      queueRef.current.push(short);
+      const script = forSpeech(text);
+      queueRef.current.push(script);
 
       if (!activeRef.current) {
-        window.speechSynthesis.cancel();
+        if (typeof window !== "undefined") {
+          window.speechSynthesis.cancel();
+        }
+        cleanupAudio();
         void processQueue(options);
       }
     },
-    [supported, enabled, processQueue]
+    [enabled, processQueue, cleanupAudio]
   );
 
   useEffect(() => {
@@ -140,5 +215,11 @@ export function useSpeechSynthesis(enabled: boolean) {
     };
   }, [cancel]);
 
-  return { speak, cancel, speaking, supported };
+  return {
+    speak,
+    cancel,
+    speaking,
+    supported,
+    openAiAvailable,
+  };
 }

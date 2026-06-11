@@ -59,6 +59,9 @@ export type MockDraft = {
 
 export type OrbPosition = { x: number; y: number };
 
+
+export type CoraTtsProvider = "auto" | "browser" | "openai";
+
 export type DockEdge = "left" | "right" | "top" | "bottom" | null;
 
 export type UserPreferences = {
@@ -69,6 +72,8 @@ export type UserPreferences = {
   voiceEnabled: boolean;
   soundsEnabled: boolean;
   onboardingVersion: number;
+  /** auto = OpenAI when configured, else best system voice */
+  ttsProvider?: CoraTtsProvider;
 };
 
 export type DailyBriefingEvent = {
@@ -273,6 +278,8 @@ export type BriefingTaskSummary = {
   overdue: TaskRecord[];
   upcomingReminders: TaskRecord[];
 };
+
+export type ClarifyKind = "message" | "email" | "yes_no";
 
 export type WorkflowResult =
   | { type: "clarify"; question: string; intent: DraftEmailIntent }
