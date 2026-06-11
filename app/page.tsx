@@ -6,6 +6,7 @@ import { ActionCard } from "@/components/ActionCard";
 import { AuthStatusBadge } from "@/components/AuthStatus";
 import { ClarifyCard } from "@/components/ClarifyCard";
 import { CoraOrb } from "@/components/CoraOrb";
+import { DailyBriefingCard } from "@/components/DailyBriefingCard";
 import { DraftHistory } from "@/components/DraftHistory";
 import { DemoSuggestions } from "@/components/DemoSuggestions";
 import { ProductControls } from "@/components/ProductControls";
@@ -31,7 +32,8 @@ import {
   savePreferences,
 } from "@/lib/storage";
 import type { CoraFlowState, DraftEmailIntent, OrbVisualState } from "@/lib/types";
-import { runFullEmailWorkflow } from "@/services/orchestration/workflow";
+import { getErrorMessage, logCoraError } from "@/lib/coraError";
+import { runCoraWorkflow } from "@/services/orchestration/workflow";
 import { useCoraStore } from "@/store/coraStore";
 
 function flowToOrbVisual(flow: CoraFlowState, isSpeaking: boolean): OrbVisualState {
@@ -45,6 +47,7 @@ function flowToOrbVisual(flow: CoraFlowState, isSpeaking: boolean): OrbVisualSta
       return "thinking";
     case "clarifying":
     case "awaiting_confirmation":
+    case "showing_briefing":
       return "speaking";
     case "done":
       return "done";
@@ -53,7 +56,7 @@ function flowToOrbVisual(flow: CoraFlowState, isSpeaking: boolean): OrbVisualSta
   }
 }
 
-function flowToOrbLabel(flow: CoraFlowState, gmailConnected: boolean): string | null {
+function flowToOrbLabel(flow: CoraFlowState): string | null {
   switch (flow) {
     case "listening":
       return "Listening…";
@@ -65,15 +68,29 @@ function flowToOrbLabel(flow: CoraFlowState, gmailConnected: boolean): string | 
       return "Saving draft…";
     case "awaiting_confirmation":
       return "Review draft";
+    case "showing_briefing":
+      return "Your day";
     case "done":
       return "Draft ready";
     case "error":
       return "Try again";
     case "idle":
-      return gmailConnected ? null : "Demo mode · tap orb";
+      return null;
     default:
       return null;
   }
+}
+
+type UiMode = "idle" | "briefing" | "action";
+
+function flowToUiMode(
+  flow: CoraFlowState,
+  hasActionCard: boolean,
+  hasBriefing: boolean
+): UiMode {
+  if (flow === "showing_briefing" && hasBriefing) return "briefing";
+  if (flow === "awaiting_confirmation" && hasActionCard) return "action";
+  return "idle";
 }
 
 export default function Home() {
@@ -82,6 +99,7 @@ export default function Home() {
 
   const flow = useCoraStore((s) => s.flow);
   const actionCard = useCoraStore((s) => s.actionCard);
+  const dailyBriefing = useCoraStore((s) => s.dailyBriefing);
   const pendingIntent = useCoraStore((s) => s.pendingIntent);
   const clarifyQuestion = useCoraStore((s) => s.clarifyQuestion);
   const statusMessage = useCoraStore((s) => s.statusMessage);
@@ -125,7 +143,8 @@ export default function Home() {
             : "unconfigured",
         auth.message
       );
-    } catch {
+    } catch (err) {
+      logCoraError(err, "refreshAuth");
       useCoraStore.getState().setAuthStatus("failed", "Could not check Gmail status");
     }
   }, []);
@@ -176,7 +195,7 @@ export default function Home() {
       announce("Got it.");
 
       try {
-        const result = await runFullEmailWorkflow({
+        const result = await runCoraWorkflow({
           transcript,
           priorIntent,
           gmailContacts: s.gmailContacts,
@@ -187,6 +206,15 @@ export default function Home() {
             }
           },
         });
+
+        if (result.type === "daily_briefing") {
+          s.setDailyBriefing(result.briefing);
+          s.setPendingIntent(result.intent);
+          s.setFlow("showing_briefing");
+          s.setOrbStatus("Your day");
+          announce("Here's your briefing for today.", true);
+          return;
+        }
 
         if (result.type === "error") {
           s.setFlow("error");
@@ -219,8 +247,9 @@ export default function Home() {
           );
         }
       } catch (e) {
+        logCoraError(e, "processTranscript");
         s.setFlow("error");
-        const msg = e instanceof Error ? e.message : "Something went wrong.";
+        const msg = getErrorMessage(e);
         s.setErrorMessage(msg);
         announce(msg, true);
         setTimeout(() => s.resetWorkflow(), 3500);
@@ -234,7 +263,14 @@ export default function Home() {
 
   const voice = useCoraVoice({
     voiceEnabled,
-    onTranscript: (text) => void processTranscriptRef.current(text),
+    onTranscript: (text) => {
+      void processTranscriptRef.current(text).catch((err) => {
+        logCoraError(err, "onTranscript");
+        const s = useCoraStore.getState();
+        s.setFlow("error");
+        s.setErrorMessage(getErrorMessage(err));
+      });
+    },
     listenTimeoutMs: 14000,
   });
   voiceRef.current = voice;
@@ -242,24 +278,39 @@ export default function Home() {
   useEffect(() => {
     if (flow !== "listening") return;
     if (!voice.isListening && voice.stt.transcript) {
-      void processTranscriptRef.current(voice.stt.transcript);
+      void processTranscriptRef.current(voice.stt.transcript).catch((err) => {
+        logCoraError(err, "listening-end-transcript");
+        const s = useCoraStore.getState();
+        s.setFlow("error");
+        s.setErrorMessage(getErrorMessage(err));
+      });
       return;
     }
     if (!voice.isListening && !voice.stt.transcript && voice.stt.error) {
       const s = useCoraStore.getState();
-      s.setShowTextFallback(true);
+      const msg = voice.stt.error;
+      const isNoSpeech = msg.includes("didn't catch");
+      if (!isNoSpeech) {
+        s.setShowTextFallback(true);
+      }
       s.setFlow("idle");
       s.setOrbStatus(null);
-      s.setErrorMessage(
-        voice.stt.error === "not-allowed"
-          ? "Microphone access denied. Type your command instead."
-          : "Voice unavailable. Type your command instead."
-      );
+      s.setErrorMessage(msg);
     }
   }, [flow, voice.isListening, voice.stt.transcript, voice.stt.error]);
 
-  const startListening = useCallback(() => {
+  const dismissBriefing = useCallback(() => {
     const s = useCoraStore.getState();
+    s.resetWorkflow();
+    s.setOrbStatus(null);
+    voice.stt.setTranscript("");
+  }, [voice.stt]);
+
+  const startListening = useCallback(async () => {
+    const s = useCoraStore.getState();
+    if (s.flow === "showing_briefing") {
+      s.resetWorkflow();
+    }
     if (s.flow !== "idle" && s.flow !== "error") return;
 
     s.setErrorMessage(null);
@@ -268,12 +319,14 @@ export default function Home() {
     if (s.soundsEnabled) playListenStart();
     announce("I'm listening.", false);
 
-    const result = voice.startListening();
+    const result = await voice.startListening();
     if (!result.ok) {
       s.setShowTextFallback(true);
       s.setFlow("idle");
       s.setOrbStatus(null);
-      s.setErrorMessage("Voice unavailable in this browser. Type your command.");
+      s.setErrorMessage(
+        result.error ?? "Voice unavailable in this browser. Type your command."
+      );
     } else {
       if (listenSilenceRef.current) clearTimeout(listenSilenceRef.current);
       listenSilenceRef.current = setTimeout(() => {
@@ -378,10 +431,12 @@ export default function Home() {
         s.setOrbStatus(null);
         voice.stt.setTranscript("");
       }, 2200);
-    } catch {
+    } catch (err) {
+      logCoraError(err, "handleCreateDraft");
       s.setFlow("error");
-      s.setErrorMessage("Couldn't save the draft.");
-      announce("Couldn't save the draft.", true);
+      const msg = getErrorMessage(err, "Couldn't save the draft.");
+      s.setErrorMessage(msg);
+      announce(msg, true);
     } finally {
       s.setDraftLoading(false);
     }
@@ -398,13 +453,15 @@ export default function Home() {
     );
   }
 
+  const uiMode = flowToUiMode(flow, Boolean(actionCard), Boolean(dailyBriefing));
   const orbVisual = flowToOrbVisual(flow, voice.isSpeaking);
-  const orbLabel = flowToOrbLabel(flow, gmailConnected);
+  const orbLabel = flowToOrbLabel(flow);
   const orbDisabled =
     flow !== "idle" &&
     flow !== "error" &&
     flow !== "done" &&
     flow !== "awaiting_confirmation" &&
+    flow !== "showing_briefing" &&
     flow !== "listening";
 
   return (
@@ -424,44 +481,48 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      <header className="relative z-10 flex flex-col items-center px-6 pt-[max(2rem,env(safe-area-inset-top))]">
-        <div className="mb-3 flex items-center gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--cora-blue)]">
+      <header className="relative z-10 flex items-start justify-between px-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
+        <div className="flex items-center gap-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--cora-blue)]">
             Cora
           </p>
-          {!gmailConnected && (
+          {!gmailConnected && uiMode === "idle" && (
             <span className="glass-pill rounded-full px-2 py-0.5 text-[10px] font-medium text-[var(--cora-text-muted)]">
               Demo
             </span>
           )}
         </div>
-        <h2 className="max-w-sm text-center text-xl font-semibold tracking-tight text-[var(--cora-text)]">
-          A better Siri for real work.
-        </h2>
-        <p className="mt-2 max-w-xs text-center text-sm leading-relaxed text-[var(--cora-text-muted)]">
-          Tap the orb. Say what you need. Cora drafts it — you review and send.
-        </p>
-
-        <div className="mt-4">
-          <AuthStatusBadge
-            status={authStatus}
-            email={gmailEmail}
-            message={authMessage}
-            onConnect={() => void handleConnectGmail()}
-            onDisconnect={() => void handleDisconnectGmail()}
-          />
-        </div>
-
-        {errorMessage && (
-          <p className="mt-3 max-w-sm text-center text-sm text-red-500/85">{errorMessage}</p>
-        )}
+        <AuthStatusBadge
+          status={authStatus}
+          email={gmailEmail}
+          message={authMessage}
+          onConnect={() => void handleConnectGmail()}
+          onDisconnect={() => void handleDisconnectGmail()}
+        />
       </header>
+
+      {uiMode === "idle" && setupComplete && (
+        <p className="pointer-events-none fixed left-1/2 top-[42%] z-10 w-[min(280px,calc(100vw-3rem))] -translate-x-1/2 text-center text-sm leading-relaxed text-[var(--cora-text-muted)]">
+          Tap the orb · say what&apos;s on your mind
+        </p>
+      )}
+
+      {errorMessage && (
+        <p className="fixed left-1/2 top-[max(4.5rem,env(safe-area-inset-top))] z-20 w-[min(360px,calc(100vw-2rem))] -translate-x-1/2 text-center text-sm text-red-500/85">
+          {errorMessage}
+        </p>
+      )}
 
       <StatusPill message={statusMessage} />
       <OrbStatus label={orbLabel} />
 
       <DemoSuggestions
-        visible={flow === "idle" && setupComplete && !showTextFallback && !actionCard}
+        visible={
+          uiMode === "idle" &&
+          setupComplete &&
+          !showTextFallback &&
+          flow === "idle"
+        }
         onSelect={(text) => void processTranscript(text)}
       />
 
@@ -480,7 +541,7 @@ export default function Home() {
         disabled={orbDisabled}
         onTap={() => {
           if (useCoraStore.getState().soundsEnabled) playTap();
-          startListening();
+          void startListening();
         }}
         onCancelListen={() => {
           voice.cancelListening();
@@ -563,6 +624,15 @@ export default function Home() {
               voice.cancelListening();
               useCoraStore.getState().resetWorkflow();
             }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {dailyBriefing && flow === "showing_briefing" && (
+          <DailyBriefingCard
+            briefing={dailyBriefing}
+            onDismiss={dismissBriefing}
           />
         )}
       </AnimatePresence>
