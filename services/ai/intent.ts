@@ -23,7 +23,7 @@ async function extractIntentWithOpenAI(
   const system = `You extract workflow intent from voice commands. Respond ONLY with valid JSON.
 Schema:
 {
-  "action": "draft_email" | "follow_up" | "reply" | "schedule_meeting" | "unknown",
+  "action": "draft_email" | "follow_up" | "reply" | "schedule_meeting" | "daily_briefing" | "unknown",
   "recipientName": string,
   "tone": string,
   "messageSummary": string,
@@ -31,9 +31,16 @@ Schema:
   "clarifyingQuestion": string | null,
   "isFollowUp": boolean
 }
-Actions: draft_email (new email), follow_up (continue prior thread), reply (respond to someone), schedule_meeting (calendar — extract details if present).
+Actions:
+- draft_email (new email)
+- follow_up (continue prior thread)
+- reply (respond to someone)
+- schedule_meeting (calendar — extract details if present)
+- daily_briefing (user asks about their day, schedule today, briefing, priorities)
+Examples of daily_briefing: "What do I have today?", "Brief me for today", "What's my day looking like?"
 If user says "follow up with X" or "reply to X" without message, use context hints in the transcript.
-If missing critical info, set needsClarification true with a short question.`;
+If missing critical info, set needsClarification true with a short question.
+For daily_briefing, set needsClarification false and leave recipientName empty.`;
 
   const res = await fetch(OPENAI_URL, {
     method: "POST",
@@ -82,7 +89,13 @@ export function mockExtractIntent(transcript: string): DraftEmailIntent {
   const lower = text.toLowerCase();
 
   let action: WorkflowAction = "draft_email";
-  if (/\bfollow\s*up\b/i.test(lower)) action = "follow_up";
+  if (
+    /\b(what do i have today|what'?s my schedule(?:\s+today)?|brief me(?:\s+for\s+today)?|what'?s my day(?:\s+looking\s+like)?|daily briefing|my day today)\b/i.test(
+      lower
+    )
+  ) {
+    action = "daily_briefing";
+  } else if (/\bfollow\s*up\b/i.test(lower)) action = "follow_up";
   else if (/\breply\s+to\b/i.test(lower)) action = "reply";
   else if (/\bschedule\b/i.test(lower)) action = "schedule_meeting";
 
@@ -124,8 +137,24 @@ export function mockExtractIntent(transcript: string): DraftEmailIntent {
   else if (/friendly|warm/i.test(lower)) tone = "friendly";
 
   const isFollowUp = action === "follow_up" || action === "reply";
+
+  if (action === "daily_briefing") {
+    return {
+      action,
+      recipientName: "",
+      tone: "professional",
+      messageSummary: "",
+      needsClarification: false,
+      clarifyingQuestion: null,
+      isFollowUp: false,
+      contextInteractionId: null,
+    };
+  }
+
   const needsClarification =
-    Boolean(recipientName) && !messageSummary.trim() && action !== "schedule_meeting";
+    Boolean(recipientName) &&
+    !messageSummary.trim() &&
+    action !== "schedule_meeting";
 
   return {
     action,

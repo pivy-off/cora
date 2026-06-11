@@ -9,6 +9,7 @@ const KEYS = {
 
 const DEFAULT_PREFS: UserPreferences = {
   assistantName: "Cora",
+  userName: "Pierre",
   preferredTone: "professional",
   setupComplete: false,
   voiceEnabled: true,

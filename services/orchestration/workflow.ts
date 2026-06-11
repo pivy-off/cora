@@ -1,6 +1,7 @@
 import type {
   ActionCardData,
   Contact,
+  DailyBriefingData,
   DraftEmailIntent,
   MemoryInteraction,
   WorkflowResult,
@@ -132,11 +133,41 @@ async function runEmailGenerationPhase(
   return res.json();
 }
 
-export async function runFullEmailWorkflow(
+async function runDailyBriefingPhase(userName: string): Promise<WorkflowResult> {
+  const res = await fetch("/api/daily-briefing", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userName }),
+  });
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(
+      (body as { error?: string }).error ?? "Daily briefing failed"
+    );
+  }
+
+  const briefing = (await res.json()) as DailyBriefingData;
+
+  return {
+    type: "daily_briefing",
+    briefing,
+    intent: {
+      action: "daily_briefing",
+      recipientName: "",
+      tone: "professional",
+      messageSummary: "",
+      needsClarification: false,
+      clarifyingQuestion: null,
+      isFollowUp: false,
+    },
+  };
+}
+
+async function runEmailWorkflowFromIntent(
+  intent: DraftEmailIntent,
   input: WorkflowInput
 ): Promise<WorkflowResult> {
-  const { intent } = await runIntentPhase(input);
-
   if (intent.action === "schedule_meeting") {
     return {
       type: "error",
@@ -194,6 +225,25 @@ export async function runFullEmailWorkflow(
   };
 
   return { type: "action_card", card, intent };
+}
+
+export async function runCoraWorkflow(
+  input: WorkflowInput
+): Promise<WorkflowResult> {
+  const { intent } = await runIntentPhase(input);
+
+  if (intent.action === "daily_briefing") {
+    const userName = loadPreferences().userName || "Pierre";
+    return runDailyBriefingPhase(userName);
+  }
+
+  return runEmailWorkflowFromIntent(intent, input);
+}
+
+export async function runFullEmailWorkflow(
+  input: WorkflowInput
+): Promise<WorkflowResult> {
+  return runCoraWorkflow(input);
 }
 
 export { searchContacts };

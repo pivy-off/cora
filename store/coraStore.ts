@@ -1,8 +1,10 @@
 import { create } from "zustand";
+import { getErrorMessage } from "@/lib/coraError";
 import type {
   ActionCardData,
   Contact,
   CoraFlowState,
+  DailyBriefingData,
   DraftEmailIntent,
   DockEdge,
   OrbPosition,
@@ -22,6 +24,7 @@ type CoraState = {
   orbStatus: string | null;
   errorMessage: string | null;
   actionCard: ActionCardData | null;
+  dailyBriefing: DailyBriefingData | null;
   pendingIntent: DraftEmailIntent | null;
   clarifyQuestion: string | null;
   gmailContacts: Contact[];
@@ -46,6 +49,7 @@ type CoraState = {
   setStatusMessage: (msg: string | null) => void;
   setErrorMessage: (msg: string | null) => void;
   setActionCard: (card: ActionCardData | null) => void;
+  setDailyBriefing: (briefing: DailyBriefingData | null) => void;
   setPendingIntent: (intent: DraftEmailIntent | null) => void;
   setClarifyQuestion: (q: string | null) => void;
   setGmailContacts: (contacts: Contact[]) => void;
@@ -74,6 +78,7 @@ export const useCoraStore = create<CoraState>((set) => ({
   orbStatus: null,
   errorMessage: null,
   actionCard: null,
+  dailyBriefing: null,
   pendingIntent: null,
   clarifyQuestion: null,
   gmailContacts: [],
@@ -94,8 +99,17 @@ export const useCoraStore = create<CoraState>((set) => ({
 
   setFlow: (flow) => set({ flow }),
   setStatusMessage: (statusMessage) => set({ statusMessage }),
-  setErrorMessage: (errorMessage) => set({ errorMessage }),
+  setErrorMessage: (errorMessage) =>
+    set({
+      errorMessage:
+        errorMessage == null
+          ? null
+          : typeof errorMessage === "string"
+            ? errorMessage
+            : getErrorMessage(errorMessage),
+    }),
   setActionCard: (actionCard) => set({ actionCard }),
+  setDailyBriefing: (dailyBriefing) => set({ dailyBriefing }),
   setPendingIntent: (pendingIntent) => set({ pendingIntent }),
   setClarifyQuestion: (clarifyQuestion) => set({ clarifyQuestion }),
   setGmailContacts: (gmailContacts) => set({ gmailContacts }),
@@ -130,6 +144,7 @@ export const useCoraStore = create<CoraState>((set) => ({
     set({
       flow: "idle",
       actionCard: null,
+      dailyBriefing: null,
       pendingIntent: null,
       clarifyQuestion: null,
       errorMessage: null,

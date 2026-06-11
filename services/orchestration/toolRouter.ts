@@ -11,6 +11,7 @@ const ACTION_AGENT_MAP: Record<WorkflowAction, AgentId | null> = {
   follow_up: "email",
   reply: "email",
   schedule_meeting: "calendar",
+  daily_briefing: "productivity",
   unknown: null,
 };
 
@@ -37,6 +38,7 @@ export function buildToolCall(
       follow_up: "create_draft",
       reply: "create_draft",
       schedule_meeting: "",
+      daily_briefing: "",
       unknown: "",
     },
     calendar: {
@@ -44,10 +46,25 @@ export function buildToolCall(
       draft_email: "",
       follow_up: "",
       reply: "",
+      daily_briefing: "",
       unknown: "",
     },
-    research: { draft_email: "", follow_up: "", reply: "", schedule_meeting: "", unknown: "" },
-    productivity: { draft_email: "", follow_up: "", reply: "", schedule_meeting: "", unknown: "" },
+    research: {
+      draft_email: "",
+      follow_up: "",
+      reply: "",
+      schedule_meeting: "",
+      daily_briefing: "",
+      unknown: "",
+    },
+    productivity: {
+      daily_briefing: "daily_briefing",
+      draft_email: "",
+      follow_up: "",
+      reply: "",
+      schedule_meeting: "",
+      unknown: "",
+    },
   };
 
   const tool = toolMap[agent][action];

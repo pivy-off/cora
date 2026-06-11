@@ -8,6 +8,7 @@ export type CoraFlowState =
   | "generating_email"
   | "awaiting_confirmation"
   | "creating_draft"
+  | "showing_briefing"
   | "done"
   | "error";
 
@@ -16,6 +17,7 @@ export type WorkflowAction =
   | "follow_up"
   | "reply"
   | "schedule_meeting"
+  | "daily_briefing"
   | "unknown";
 
 export type DraftEmailIntent = {
@@ -59,11 +61,30 @@ export type DockEdge = "left" | "right" | "top" | "bottom" | null;
 
 export type UserPreferences = {
   assistantName: string;
+  userName: string;
   preferredTone: string;
   setupComplete: boolean;
   voiceEnabled: boolean;
   soundsEnabled: boolean;
   onboardingVersion: number;
+};
+
+export type DailyBriefingEvent = {
+  title: string;
+  time?: string;
+};
+
+export type DailyBriefingDeadline = {
+  title: string;
+  due?: string;
+};
+
+export type DailyBriefingData = {
+  greeting: string;
+  events: DailyBriefingEvent[];
+  priorities: string[];
+  deadlines?: DailyBriefingDeadline[];
+  source: "mock" | "calendar";
 };
 
 export type ActionCardData = {
@@ -106,4 +127,5 @@ export type WorkflowResult =
   | { type: "clarify"; question: string; intent: DraftEmailIntent }
   | { type: "error"; message: string }
   | { type: "action_card"; card: ActionCardData; intent: DraftEmailIntent }
+  | { type: "daily_briefing"; briefing: DailyBriefingData; intent: DraftEmailIntent }
   | { type: "speak"; message: string };
