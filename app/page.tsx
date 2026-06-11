@@ -64,6 +64,7 @@ import {
   spokenFollowUpReady,
   spokenWorkflowError,
 } from "@/lib/spokenCopy";
+import { classifyTopLevelIntent } from "@/services/orchestration/classifyTopLevelIntent";
 import {
   continueEmailWithContact,
   runCoraWorkflow,
@@ -336,6 +337,13 @@ export default function Home() {
         );
         return;
       }
+
+      if (result.type === "speak") {
+        s.setFlow("done");
+        s.setOrbStatus(null);
+        announce(result.message, true, result.message);
+        setTimeout(() => s.resetWorkflow(), 3500);
+      }
     },
     [announce]
   );
@@ -343,7 +351,18 @@ export default function Home() {
   const runWorkflow = useCallback(
     async (input: WorkflowInput) => {
       const s = useCoraStore.getState();
-      s.setFlow("resolving_contact");
+      const isEmailPath =
+        input.isEmailContinuation ||
+        Boolean(input.priorIntent && input.resolvedContact) ||
+        (!input.isEmailContinuation &&
+          !input.priorIntent &&
+          classifyTopLevelIntent(input.transcript).intent === "email");
+
+      if (isEmailPath) {
+        s.setFlow("resolving_contact");
+      } else {
+        s.setFlow("idle");
+      }
       s.setOrbStatus("Thinking…");
       if (s.soundsEnabled) playListenEnd();
 
@@ -373,13 +392,20 @@ export default function Home() {
       priorIntent?: DraftEmailIntent,
       resolvedContact?: Contact
     ) => {
+      const s = useCoraStore.getState();
+      const isEmailContinuation = Boolean(priorIntent);
+
+      if (!isEmailContinuation) {
+        s.clearStaleWorkflowState();
+      }
+
       announce("Got it.", false);
       try {
         await runWorkflow({
           transcript,
           priorIntent,
           resolvedContact,
-          isEmailContinuation: Boolean(priorIntent),
+          isEmailContinuation,
         });
       } catch (e) {
         logCoraError(e, "processTranscript");

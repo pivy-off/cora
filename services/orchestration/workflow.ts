@@ -26,6 +26,15 @@ import {
   continueAdaptiveEmailFlow,
   runAdaptiveEmailWorkflow,
 } from "./adaptiveEmailFlow";
+import { classifyTopLevelIntent } from "./classifyTopLevelIntent";
+import {
+  handleCalendarIntent,
+  handleConversationIntent,
+  handleMemoryTeachingIntent,
+  handleTaskCaptureIntent,
+  handleThinkingPartnerIntent,
+  handleUnknownIntent,
+} from "./intentHandlers";
 
 export type WorkflowInput = {
   transcript: string;
@@ -166,8 +175,8 @@ async function runEmailWorkflow(input: WorkflowInput): Promise<WorkflowResult> {
 }
 
 /**
- * Adaptive email orchestrator — daily briefing or adaptive email workflow.
- * Top-level intent routing added in a follow-up commit.
+ * Top-level orchestrator — classifies intent before workflow-specific logic.
+ * Only email intents enter the adaptive email workflow.
  */
 export async function runCoraWorkflow(
   input: WorkflowInput
@@ -184,14 +193,29 @@ export async function runCoraWorkflow(
     );
   }
 
-  const { intent } = await runIntentPhase(input);
+  const { intent: topLevel } = classifyTopLevelIntent(input.transcript);
 
-  if (intent.action === "daily_briefing") {
-    const userName = loadPreferences().userName || "Pierre";
-    return runDailyBriefingPhase(userName);
+  switch (topLevel) {
+    case "memory_teaching":
+      return handleMemoryTeachingIntent(input.transcript);
+    case "thinking_partner":
+      return handleThinkingPartnerIntent(input.transcript);
+    case "task_capture":
+      return handleTaskCaptureIntent(input.transcript);
+    case "daily_briefing": {
+      const userName = loadPreferences().userName || "Pierre";
+      return runDailyBriefingPhase(userName);
+    }
+    case "calendar":
+      return handleCalendarIntent();
+    case "conversation":
+      return handleConversationIntent(input.transcript);
+    case "email":
+      return runEmailWorkflow(input);
+    case "unknown":
+    default:
+      return handleUnknownIntent();
   }
-
-  return runAdaptiveEmailWorkflow(intent, input);
 }
 
 export async function runFullEmailWorkflow(

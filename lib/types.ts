@@ -25,6 +25,22 @@ export type WorkflowAction =
   | "daily_briefing"
   | "unknown";
 
+/** Top-level voice command routing — before workflow-specific logic */
+export type TopLevelIntent =
+  | "conversation"
+  | "email"
+  | "task_capture"
+  | "daily_briefing"
+  | "calendar"
+  | "memory_teaching"
+  | "thinking_partner"
+  | "unknown";
+
+export type TopLevelClassification = {
+  intent: TopLevelIntent;
+  transcript: string;
+};
+
 export type DraftEmailIntent = {
   action: WorkflowAction;
   recipientName: string;
