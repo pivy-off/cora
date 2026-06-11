@@ -1,6 +1,7 @@
-import type { MemoryInteraction, WorkflowAction } from "./types";
+import type { MemoryInteraction, PreferenceMemory, WorkflowAction } from "./types";
 
 const STORAGE_KEY = "cora_memory";
+const PREFS_KEY = "cora_preference_memory";
 const MAX_INTERACTIONS = 50;
 
 export type MemoryStore = {
@@ -56,6 +57,8 @@ export function saveInteraction(
   partial: Omit<MemoryInteraction, "id" | "timestamp" | "semanticText"> & {
     id?: string;
     subject?: string;
+    body?: string;
+    wasConfirmed?: boolean;
   }
 ): MemoryInteraction {
   const store = loadStore();
@@ -80,9 +83,44 @@ export function saveInteraction(
   const key = partial.recipientName.toLowerCase();
   store.recipientFrequency[key] = (store.recipientFrequency[key] ?? 0) + 1;
   store.toneByRecipient[key] = partial.tone;
+  savePreferenceTone(partial.recipientName, partial.tone);
 
   persist(store);
   return interaction;
+}
+
+function loadPreferenceMemory(): PreferenceMemory {
+  if (typeof window === "undefined") {
+    return { defaultTone: "professional", toneByRecipient: {} };
+  }
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return { defaultTone: "professional", toneByRecipient: {} };
+    return { defaultTone: "professional", toneByRecipient: {}, ...JSON.parse(raw) };
+  } catch {
+    return { defaultTone: "professional", toneByRecipient: {} };
+  }
+}
+
+function persistPreferenceMemory(prefs: PreferenceMemory): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+}
+
+export function savePreferenceTone(recipientName: string, tone: string): void {
+  const prefs = loadPreferenceMemory();
+  prefs.toneByRecipient[recipientName.toLowerCase()] = tone;
+  persistPreferenceMemory(prefs);
+}
+
+export function getPreferenceMemory(): PreferenceMemory {
+  return loadPreferenceMemory();
+}
+
+export function saveDefaultTone(tone: string): void {
+  const prefs = loadPreferenceMemory();
+  prefs.defaultTone = tone;
+  persistPreferenceMemory(prefs);
 }
 
 /** Recent contacts ranked by interaction frequency */

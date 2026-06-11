@@ -109,8 +109,18 @@ export type MemoryInteraction = {
   tone: string;
   messageSummary: string;
   subject?: string;
+  body?: string;
+  wasConfirmed?: boolean;
   /** Embedding-ready text blob for future vector search */
   semanticText: string;
+};
+
+export type PreferenceMemory = {
+  defaultTone: string;
+  toneByRecipient: Record<string, string>;
+  prefersConciseDrafts?: boolean;
+  preferredGreeting?: string;
+  preferredSignoff?: string;
 };
 
 export type ConversationContext = {
@@ -125,6 +135,143 @@ export type GoogleSession = {
   refreshToken: string;
   expiryDate: number;
   email?: string;
+};
+
+/** Relationship Memory — how a person relates to the user (not just contact info) */
+export type RelationshipType =
+  | "manager"
+  | "advisor"
+  | "professor"
+  | "mentor"
+  | "friend"
+  | "family"
+  | "coworker"
+  | "client"
+  | "recruiter"
+  | "supervisor"
+  | "other";
+
+export type RelationshipImportance = "low" | "medium" | "high";
+
+export type RelationshipRecord = {
+  id: string;
+  name: string;
+  email?: string;
+  relationshipType: RelationshipType;
+  organization?: string;
+  role?: string;
+  notes?: string;
+  importance: RelationshipImportance;
+  interactionCount: number;
+  lastInteractionAt?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RelationshipMemoryStore = {
+  version: 1;
+  relationships: RelationshipRecord[];
+};
+
+export type ResolvedRelationship = {
+  id: string;
+  name: string;
+  email?: string;
+  relationshipType: RelationshipType;
+  role?: string;
+  organization?: string;
+  importance: RelationshipImportance;
+  summary: string;
+};
+
+export type RelationshipResolutionResult =
+  | { status: "found"; relationship: ResolvedRelationship }
+  | { status: "ambiguous"; candidates: ResolvedRelationship[]; query: string }
+  | { status: "not_found"; query: string };
+
+export type LearnRelationshipInput = {
+  name?: string;
+  email?: string;
+  relationshipType?: RelationshipType;
+  organization?: string;
+  role?: string;
+  notes?: string;
+  importance?: RelationshipImportance;
+};
+
+export type SaveRelationshipInput = {
+  name: string;
+  email?: string;
+  relationshipType?: RelationshipType;
+  organization?: string;
+  role?: string;
+  notes?: string;
+  importance?: RelationshipImportance;
+};
+
+/** Task Capture Memory — actionable thoughts, not a task manager UI */
+export type TaskCategory =
+  | "school"
+  | "research"
+  | "career"
+  | "relationship"
+  | "health"
+  | "personal"
+  | "finance"
+  | "cora"
+  | "other";
+
+export type TaskStatus = "open" | "completed" | "archived";
+
+export type TaskPriority = "low" | "medium" | "high";
+
+export type TaskSource = "voice" | "text" | "assistant";
+
+export type TaskRecord = {
+  id: string;
+  title: string;
+  description?: string;
+  category: TaskCategory;
+  status: TaskStatus;
+  priority: TaskPriority;
+  createdAt: string;
+  dueAt?: string;
+  reminderAt?: string;
+  completedAt?: string;
+  source: TaskSource;
+  lastMentionedAt?: string;
+};
+
+export type TaskMemoryStore = {
+  version: 1;
+  tasks: TaskRecord[];
+};
+
+export type CreateTaskInput = {
+  title: string;
+  description?: string;
+  category?: TaskCategory;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  dueAt?: string;
+  reminderAt?: string;
+  source?: TaskSource;
+};
+
+export type UpdateTaskInput = Partial<
+  Omit<TaskRecord, "id" | "createdAt">
+>;
+
+export type TaskCaptureResult = {
+  task: TaskRecord;
+  created: boolean;
+  matchedExisting?: boolean;
+};
+
+export type BriefingTaskSummary = {
+  todaysPriorities: TaskRecord[];
+  overdue: TaskRecord[];
+  upcomingReminders: TaskRecord[];
 };
 
 export type WorkflowResult =
