@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DockEdge, OrbVisualState } from "@/lib/types";
 import { Waveform } from "./Waveform";
 
-const ORB_SIZE = 60;
+const ORB_SIZE = 52;
 const EDGE_THRESHOLD = 24;
 const HIDE_THRESHOLD = 8;
 
