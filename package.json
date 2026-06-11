@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
+    "dev:clean": "lsof -ti :3000 | xargs kill -9 2>/dev/null || true; rm -rf .next && next dev -p 3000",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "verify:env": "bash scripts/verify-env.sh"
   },
   "dependencies": {
     "framer-motion": "^12.15.0",

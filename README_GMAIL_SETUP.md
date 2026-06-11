@@ -18,6 +18,7 @@ Cora creates **Gmail drafts only** — never sends email automatically.
 2. **Select or create** a project (e.g. `cora-local`)
 3. Go to **APIs & Services → Library** and enable:
    - **Gmail API**
+   - **Google People API** (read saved contacts for contact resolution)
    - **Google Calendar API** (optional, for calendar foundations)
 
 ---
@@ -31,6 +32,7 @@ Cora creates **Gmail drafts only** — never sends email automatically.
    - `https://www.googleapis.com/auth/gmail.compose`
    - `https://www.googleapis.com/auth/gmail.readonly`
    - `https://www.googleapis.com/auth/userinfo.email`
+   - `https://www.googleapis.com/auth/contacts.readonly` (Google Contacts read-only)
    - `https://www.googleapis.com/auth/calendar` (optional)
    - `https://www.googleapis.com/auth/calendar.events` (optional)
 5. **Test users** — add your Gmail address while app is in *Testing*
