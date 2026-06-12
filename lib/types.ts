@@ -39,6 +39,26 @@ export type TopLevelIntent =
 export type TopLevelClassification = {
   intent: TopLevelIntent;
   transcript: string;
+  /** How the intent was chosen */
+  source?: "ai" | "regex";
+  confidence?: number;
+  reasoning?: string;
+  normalizedMeaning?: string;
+  fallbackUsed?: boolean;
+};
+
+export type TopLevelAIClassification = {
+  intent: TopLevelIntent;
+  confidence: number;
+  reasoning?: string;
+  normalizedMeaning?: string;
+  extracted?: {
+    taskTitle?: string;
+    recipientName?: string;
+    timeframe?: string;
+    emotion?: string;
+    memoryFact?: string;
+  };
 };
 
 export type DraftEmailIntent = {

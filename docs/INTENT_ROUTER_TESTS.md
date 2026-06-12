@@ -9,6 +9,40 @@ memory_teaching → thinking_partner → task_capture → daily_briefing
   → calendar → conversation → email → unknown
 ```
 
+## Hybrid routing (AI + regex)
+
+When `OPENAI_API_KEY` is configured:
+
+1. `POST /api/classify-intent` → OpenAI classifier
+2. If confidence ≥ 0.75 → use AI intent
+3. Else → regex fallback (`classifyTopLevelIntentRegex`)
+
+If AI errors or key is missing → regex only.
+
+Dev console logs (development only): transcript, AI intent, confidence, fallback used.
+
+---
+
+## AI natural language tests (requires OPENAI_API_KEY)
+
+| Input | Expected intent | Notes |
+|-------|-----------------|-------|
+| "bro im cooked ngl" | `thinking_partner` | Slang / emotional distress |
+| "dude i'm cooked" | `thinking_partner` | |
+| "I'm so behind" | `thinking_partner` | |
+| "i gotta finish my Vanderbilt notebook" | `task_capture` | Casual commitment |
+| "i gotta lock in on my notebook tonight" | `task_capture` | taskTitle + timeframe |
+| "don't let me forget to rebook my MLT flight Monday" | `task_capture` | |
+| "don't let me forget Rachel tomorrow" | `task_capture` | Not email |
+| "can you hit up Sabrina for me" | `email` | Casual outreach |
+| "hit up Rachel about the worksheet" | `email` | |
+| "what am I forgetting today" | `daily_briefing` | |
+| "what's my day looking like" | `daily_briefing` | |
+| "remember Rachel is my teaching supervisor" | `memory_teaching` | |
+| "remember to email Rachel" | `task_capture` | Not memory teaching |
+
+Without API key, slang cases fall back to regex where patterns exist (e.g. "i gotta", "hit up", "i'm cooked" patterns).
+
 ---
 
 ## Memory teaching
@@ -125,7 +159,7 @@ Voice transcript
   → routeTranscript()
   → (if CLARIFY_FLOWS → handleClarifyAnswer, else processTranscript)
   → clearStaleWorkflowState() on fresh commands
-  → classifyTopLevelIntent()
+  → classifyTopLevelIntent()  [AI if key + confident, else regex]
   → route by intent:
       memory_teaching / thinking_partner / task_capture / conversation
         / calendar / unknown → speak

@@ -3,6 +3,7 @@ import type {
   DailyBriefingData,
   DraftEmailIntent,
   MemoryInteraction,
+  TopLevelClassification,
   WorkflowResult,
 } from "@/lib/types";
 import { isRealRecipientEmail } from "@/lib/emailValidation";
@@ -45,6 +46,8 @@ export type WorkflowInput = {
   resolvedContact?: Contact;
   /** True when answering an in-progress email clarify step */
   isEmailContinuation?: boolean;
+  /** Pre-computed classification to avoid duplicate AI calls */
+  topLevelClassification?: TopLevelClassification;
   onPhase?: (phase: "intent" | "generate") => void;
 };
 
@@ -193,7 +196,10 @@ export async function runCoraWorkflow(
     );
   }
 
-  const { intent: topLevel } = classifyTopLevelIntent(input.transcript);
+  const classification =
+    input.topLevelClassification ??
+    (await classifyTopLevelIntent(input.transcript));
+  const topLevel = classification.intent;
 
   switch (topLevel) {
     case "memory_teaching":

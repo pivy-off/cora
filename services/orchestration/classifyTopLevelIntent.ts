@@ -1,4 +1,12 @@
-import type { TopLevelClassification, TopLevelIntent } from "@/lib/types";
+import type {
+  TopLevelAIClassification,
+  TopLevelClassification,
+  TopLevelIntent,
+} from "@/lib/types";
+import { parseJsonResponse } from "@/lib/fetchJson";
+import {
+  AI_CONFIDENCE_THRESHOLD,
+} from "./classifyTopLevelIntentAI";
 
 function normalize(text: string): string {
   return text.trim().replace(/\s+/g, " ");
@@ -51,6 +59,11 @@ const TASK_CAPTURE_PATTERNS = [
   /^make sure to\b/i,
   /^add .+ to my tasks?\b/i,
   /^add .+ to my list\b/i,
+  /\bi gotta\b/i,
+  /\bi got to\b/i,
+  /\bgotta finish\b/i,
+  /\bneed to finish\b/i,
+  /\block in on\b/i,
 ];
 
 /** Phrases that start like tasks but are thinking-partner requests */
@@ -72,6 +85,8 @@ const DAILY_BRIEFING_PATTERNS = [
   /\bwhat'?s my (?:day|schedule)(?:\s+today|\s+looking\s+like)?\b/i,
   /\bwhat am i doing today\b/i,
   /\bmy day today\b/i,
+  /\bwhat am i forgetting\b/i,
+  /\bwhat'?s the move today\b/i,
 ];
 
 const CALENDAR_PATTERNS = [
@@ -103,10 +118,18 @@ const EMAIL_PATTERNS = [
   /\bcompose\s+(?:a\s+)?message\s+to\s+[A-Za-z]/i,
   /\bdraft\s+a\s+note\s+for\s+[A-Za-z]/i,
   /\breach\s+out\s+to\s+[A-Za-z]/i,
+  /\bhit\s+up\s+[A-Za-z]/i,
   /\bfollow\s*up\s+with\b/i,
   /\breply\s+to\b/i,
   /\bmessage\s+[A-Za-z]/i,
   /\btell\s+[A-Za-z]+\s+(?:that|about)\b/i,
+];
+
+const THINKING_SLANG_PATTERNS = [
+  /\bi'?m\s+(?:so\s+)?(?:cooked|done|fried)\b/i,
+  /\bbro\s+i'?m\s+cooked\b/i,
+  /\b(?:i am|i'm)\s+so\s+behind\b/i,
+  /\bngl\b/i,
 ];
 
 function matchesAny(text: string, patterns: RegExp[]): boolean {
@@ -118,23 +141,73 @@ function matchesTaskCapture(text: string): boolean {
   return matchesAny(text, TASK_CAPTURE_PATTERNS);
 }
 
+function logRoutingDebug(payload: {
+  transcript: string;
+  aiIntent?: TopLevelIntent;
+  aiConfidence?: number;
+  finalIntent: TopLevelIntent;
+  source: "ai" | "regex";
+  fallbackUsed: boolean;
+  reasoning?: string;
+}): void {
+  if (process.env.NODE_ENV !== "development") return;
+  console.debug("[intent-router]", {
+    transcript: payload.transcript,
+    aiIntent: payload.aiIntent,
+    aiConfidence: payload.aiConfidence,
+    finalIntent: payload.finalIntent,
+    source: payload.source,
+    fallbackUsed: payload.fallbackUsed,
+    reasoning: payload.reasoning,
+  });
+}
+
+async function fetchAIClassification(
+  transcript: string
+): Promise<TopLevelAIClassification | null> {
+  try {
+    const res = await fetch("/api/classify-intent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ transcript }),
+    });
+
+    if (!res.ok) return null;
+
+    const payload = await parseJsonResponse<{
+      available?: boolean;
+      classification?: TopLevelAIClassification;
+      error?: string;
+    }>(res);
+
+    if (!payload.available || !payload.classification) return null;
+    return payload.classification;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Deterministic top-level intent classification.
+ * Deterministic regex fallback classifier.
  * Order: memory_teaching → thinking_partner → task_capture → daily_briefing
  *        → calendar → conversation → email → unknown
- * Never defaults to email.
  */
-export function classifyTopLevelIntent(transcript: string): TopLevelClassification {
+export function classifyTopLevelIntentRegex(
+  transcript: string
+): TopLevelClassification {
   const text = normalize(transcript);
   if (!text) {
-    return { intent: "unknown", transcript: text };
+    return { intent: "unknown", transcript: text, source: "regex" };
   }
 
   let intent: TopLevelIntent = "unknown";
 
   if (matchesAny(text, MEMORY_TEACHING_PATTERNS)) {
     intent = "memory_teaching";
-  } else if (matchesAny(text, THINKING_PARTNER_PATTERNS)) {
+  } else if (
+    matchesAny(text, THINKING_PARTNER_PATTERNS) ||
+    matchesAny(text, THINKING_SLANG_PATTERNS)
+  ) {
     intent = "thinking_partner";
   } else if (matchesTaskCapture(text)) {
     intent = "task_capture";
@@ -148,5 +221,62 @@ export function classifyTopLevelIntent(transcript: string): TopLevelClassificati
     intent = "email";
   }
 
-  return { intent, transcript: text };
+  return { intent, transcript: text, source: "regex" };
+}
+
+/**
+ * Hybrid classifier: AI first (when available), regex fallback.
+ * Never defaults to email.
+ */
+export async function classifyTopLevelIntent(
+  transcript: string
+): Promise<TopLevelClassification> {
+  const text = normalize(transcript);
+  if (!text) {
+    return { intent: "unknown", transcript: text, source: "regex", fallbackUsed: true };
+  }
+
+  const ai = await fetchAIClassification(text);
+
+  if (ai && ai.confidence >= AI_CONFIDENCE_THRESHOLD) {
+    const result: TopLevelClassification = {
+      intent: ai.intent,
+      transcript: text,
+      source: "ai",
+      confidence: ai.confidence,
+      reasoning: ai.reasoning,
+      normalizedMeaning: ai.normalizedMeaning,
+      fallbackUsed: false,
+    };
+    logRoutingDebug({
+      transcript: text,
+      aiIntent: ai.intent,
+      aiConfidence: ai.confidence,
+      finalIntent: result.intent,
+      source: "ai",
+      fallbackUsed: false,
+      reasoning: ai.reasoning,
+    });
+    return result;
+  }
+
+  const regex = classifyTopLevelIntentRegex(text);
+  const result: TopLevelClassification = {
+    ...regex,
+    fallbackUsed: true,
+    confidence: ai?.confidence,
+    reasoning: ai?.reasoning,
+  };
+
+  logRoutingDebug({
+    transcript: text,
+    aiIntent: ai?.intent,
+    aiConfidence: ai?.confidence,
+    finalIntent: result.intent,
+    source: "regex",
+    fallbackUsed: true,
+    reasoning: ai?.reasoning,
+  });
+
+  return result;
 }

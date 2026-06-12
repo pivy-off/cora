@@ -351,12 +351,16 @@ export default function Home() {
   const runWorkflow = useCallback(
     async (input: WorkflowInput) => {
       const s = useCoraStore.getState();
+
+      const classification =
+        !input.isEmailContinuation && !input.priorIntent
+          ? await classifyTopLevelIntent(input.transcript)
+          : undefined;
+
       const isEmailPath =
         input.isEmailContinuation ||
         Boolean(input.priorIntent && input.resolvedContact) ||
-        (!input.isEmailContinuation &&
-          !input.priorIntent &&
-          classifyTopLevelIntent(input.transcript).intent === "email");
+        classification?.intent === "email";
 
       if (isEmailPath) {
         s.setFlow("resolving_contact");
@@ -368,6 +372,7 @@ export default function Home() {
 
       const result = await runCoraWorkflow({
         ...input,
+        topLevelClassification: classification,
         gmailConnected: s.gmailConnected,
         gmailContacts: s.gmailContacts,
         onPhase: (phase) => {
