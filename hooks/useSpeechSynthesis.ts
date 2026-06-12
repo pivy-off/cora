@@ -8,6 +8,8 @@ import {
   type CoraTtsProvider,
 } from "@/lib/coraVoiceProfile";
 import { forSpeech } from "@/lib/spokenCopy";
+import { markTtsCalled } from "@/lib/costDebug";
+import { isOpenAIQuotaOrRateLimitStatus } from "@/lib/openaiQuota";
 import { extractSpeechErrorCode } from "@/lib/speechErrors";
 import { loadPreferences } from "@/lib/storage";
 
@@ -51,6 +53,10 @@ export function useSpeechSynthesis(enabled: boolean) {
   const activeRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const lastQueuedScriptRef = useRef<string>("");
+  const ttsQuotaBlockedRef = useRef(false);
+  const ttsCacheRef = useRef<Map<string, Blob>>(new Map());
+  const TTS_CACHE_MAX = 24;
 
   useEffect(() => {
     setSupported(
@@ -116,24 +122,14 @@ export function useSpeechSynthesis(enabled: boolean) {
     []
   );
 
-  const speakOpenAI = useCallback(
-    async (text: string): Promise<boolean> => {
+  const playBlob = useCallback(
+    async (blob: Blob): Promise<boolean> => {
       try {
-        const res = await fetch("/api/tts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
-        });
-        if (!res.ok) return false;
-
-        const blob = await res.blob();
         cleanupAudio();
         const url = URL.createObjectURL(blob);
         objectUrlRef.current = url;
-
         const audio = new Audio(url);
         audioRef.current = audio;
-
         await new Promise<void>((resolve, reject) => {
           audio.onended = () => resolve();
           audio.onerror = () => reject(new Error("audio playback failed"));
@@ -141,11 +137,60 @@ export function useSpeechSynthesis(enabled: boolean) {
         });
         return true;
       } catch (e) {
-        console.warn("Cora Debug: OpenAI TTS fallback", e);
+        console.warn("Cora Debug: audio playback failed", e);
         return false;
       }
     },
     [cleanupAudio]
+  );
+
+  const speakOpenAI = useCallback(
+    async (text: string): Promise<boolean> => {
+      if (ttsQuotaBlockedRef.current) {
+        return false;
+      }
+
+      const cached = ttsCacheRef.current.get(text);
+      if (cached) {
+        markTtsCalled(true);
+        if (process.env.NODE_ENV === "development") {
+          console.debug("[cora-cost] tts cache hit — skipped /api/tts POST");
+        }
+        return playBlob(cached);
+      }
+
+      try {
+        markTtsCalled(false);
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+
+        if (isOpenAIQuotaOrRateLimitStatus(res.status)) {
+          ttsQuotaBlockedRef.current = true;
+          if (process.env.NODE_ENV === "development") {
+            console.debug("[cora-cost] tts quota/rate-limit — browser fallback");
+          }
+          return false;
+        }
+
+        if (!res.ok) return false;
+
+        const blob = await res.blob();
+        ttsCacheRef.current.set(text, blob);
+        if (ttsCacheRef.current.size > TTS_CACHE_MAX) {
+          const firstKey = ttsCacheRef.current.keys().next().value;
+          if (firstKey) ttsCacheRef.current.delete(firstKey);
+        }
+
+        return playBlob(blob);
+      } catch (e) {
+        console.warn("Cora Debug: OpenAI TTS fallback", e);
+        return false;
+      }
+    },
+    [playBlob]
   );
 
   const processQueue = useCallback(
@@ -189,12 +234,24 @@ export function useSpeechSynthesis(enabled: boolean) {
 
   const speak = useCallback(
     (text: string, options?: SpeakOptions) => {
-      if (!text.trim() || !enabled) {
+      const script = forSpeech(text);
+      if (!script.trim() || !enabled) {
         options?.onEnd?.();
         return;
       }
 
-      const script = forSpeech(text);
+      if (
+        script === lastQueuedScriptRef.current &&
+        (activeRef.current || queueRef.current.includes(script))
+      ) {
+        if (process.env.NODE_ENV === "development") {
+          console.debug("[cora-cost] skipped duplicate TTS for same message");
+        }
+        options?.onEnd?.();
+        return;
+      }
+
+      lastQueuedScriptRef.current = script;
       queueRef.current.push(script);
 
       if (!activeRef.current) {

@@ -1,14 +1,27 @@
 import { NextResponse } from "next/server";
-import { extractIntent } from "@/services/ai/intent";
+import { extractIntent, mockExtractIntent } from "@/services/ai/intent";
+import { isOpenAIQuotaOrRateLimitError } from "@/lib/openaiQuota";
+import type { TopLevelIntent } from "@/lib/types";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { transcript, context, priorIntent } = body as {
+    const { transcript, context, priorIntent, topLevelIntent } = body as {
       transcript?: string;
       context?: string;
       priorIntent?: unknown;
+      topLevelIntent?: TopLevelIntent;
     };
+
+    if (topLevelIntent !== "email") {
+      console.error("[api/intent] blocked — topLevelIntent is not email", {
+        topLevelIntent: topLevelIntent ?? "missing",
+      });
+      return NextResponse.json(
+        { error: "Email intent API is only available for email workflows" },
+        { status: 403 }
+      );
+    }
 
     if (!transcript?.trim()) {
       return NextResponse.json(
@@ -21,7 +34,16 @@ export async function POST(request: Request) {
       ? `${transcript}\n\nRecent context:\n${context}`
       : transcript;
 
-    const intent = await extractIntent(enriched.trim());
+    let intent;
+    try {
+      intent = await extractIntent(enriched.trim());
+    } catch (e) {
+      if (isOpenAIQuotaOrRateLimitError(e)) {
+        intent = mockExtractIntent(enriched.trim());
+      } else {
+        throw e;
+      }
+    }
 
     if (priorIntent && typeof priorIntent === "object") {
       return NextResponse.json({

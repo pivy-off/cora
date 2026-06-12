@@ -29,6 +29,11 @@ import {
 } from "./adaptiveEmailFlow";
 import { classifyTopLevelIntent } from "./classifyTopLevelIntent";
 import {
+  logCostDebugSummary,
+  logRoutingDecision,
+  markEmailIntentCalled,
+} from "@/lib/costDebug";
+import {
   handleCalendarIntent,
   handleConversationIntent,
   handleMemoryTeachingIntent,
@@ -48,13 +53,41 @@ export type WorkflowInput = {
   isEmailContinuation?: boolean;
   /** Pre-computed classification to avoid duplicate AI calls */
   topLevelClassification?: TopLevelClassification;
+  /** @internal Set only by runEmailWorkflow — gates /api/intent */
+  emailIntentAllowed?: boolean;
   onPhase?: (phase: "intent" | "generate") => void;
 };
 
 export async function runIntentPhase(
   input: WorkflowInput
 ): Promise<{ intent: DraftEmailIntent; speak: string }> {
+  const isEmailContinuation = Boolean(input.isEmailContinuation && input.priorIntent);
+  const topLevel = input.topLevelClassification?.intent;
+
+  if (!input.emailIntentAllowed && !isEmailContinuation) {
+    if (process.env.NODE_ENV === "development") {
+      console.error("[cora-cost] BLOCKED /api/intent", {
+        topLevelIntent: topLevel ?? "unset",
+        emailIntentAllowed: false,
+        isEmailContinuation: false,
+      });
+    }
+    throw new Error("Email intent API blocked: non-email workflow");
+  }
+
+  if (!isEmailContinuation && topLevel !== undefined && topLevel !== "email") {
+    if (process.env.NODE_ENV === "development") {
+      console.error("[cora-cost] BLOCKED /api/intent", {
+        topLevelIntent: topLevel,
+        reason: "topLevelIntent is not email",
+      });
+    }
+    throw new Error(`Email intent API blocked: topLevelIntent is "${topLevel}"`);
+  }
+
   input.onPhase?.("intent");
+  markEmailIntentCalled();
+
   const resolution = resolveContext(input.transcript);
   const memoryCtx =
     input.memoryContext ??
@@ -67,6 +100,7 @@ export async function runIntentPhase(
       transcript: resolution.enrichedTranscript ?? input.transcript,
       context: formatContextForApi(memoryCtx),
       priorIntent: input.priorIntent,
+      topLevelIntent: "email" as const,
     }),
   });
 
@@ -173,55 +207,94 @@ async function runDailyBriefingPhase(userName: string): Promise<WorkflowResult> 
 }
 
 async function runEmailWorkflow(input: WorkflowInput): Promise<WorkflowResult> {
-  const { intent } = await runIntentPhase(input);
+  const { intent } = await runIntentPhase({
+    ...input,
+    emailIntentAllowed: true,
+  });
   return runAdaptiveEmailWorkflow(intent, input);
 }
 
 /**
  * Top-level orchestrator — classifies intent before workflow-specific logic.
- * Only email intents enter the adaptive email workflow.
+ * Only email intents enter runIntentPhase (/api/intent).
  */
 export async function runCoraWorkflow(
   input: WorkflowInput
 ): Promise<WorkflowResult> {
   if (input.priorIntent && input.isEmailContinuation) {
-    return runEmailWorkflow(input);
+    logRoutingDecision({
+      topLevelIntent: "email",
+      willCallEmailIntentApi: true,
+    });
+    const result = await runEmailWorkflow(input);
+    logCostDebugSummary("email-continuation");
+    return result;
   }
 
   if (input.resolvedContact && input.priorIntent) {
-    return continueEmailWithContact(
+    const result = await continueEmailWithContact(
       input.priorIntent,
       input.resolvedContact,
       input
     );
+    logCostDebugSummary("email-contact-continuation");
+    return result;
   }
 
-  const classification =
-    input.topLevelClassification ??
-    (await classifyTopLevelIntent(input.transcript));
+  let classification = input.topLevelClassification;
+  if (!classification) {
+    if (process.env.NODE_ENV === "development") {
+      console.warn(
+        "[cora-cost] top-level classification missing — calling classify-intent from workflow"
+      );
+    }
+    classification = await classifyTopLevelIntent(input.transcript);
+  }
+
   const topLevel = classification.intent;
+  const willCallEmailIntentApi = topLevel === "email";
+
+  logRoutingDecision({
+    topLevelIntent: topLevel,
+    source: classification.source,
+    confidence: classification.confidence,
+    willCallEmailIntentApi,
+    fallbackUsed: classification.fallbackUsed,
+  });
+
+  let result: WorkflowResult;
 
   switch (topLevel) {
     case "memory_teaching":
-      return handleMemoryTeachingIntent(input.transcript);
+      result = handleMemoryTeachingIntent(input.transcript);
+      break;
     case "thinking_partner":
-      return handleThinkingPartnerIntent(input.transcript);
+      result = handleThinkingPartnerIntent(input.transcript);
+      break;
     case "task_capture":
-      return handleTaskCaptureIntent(input.transcript);
+      result = handleTaskCaptureIntent(input.transcript);
+      break;
     case "daily_briefing": {
       const userName = loadPreferences().userName || "Pierre";
-      return runDailyBriefingPhase(userName);
+      result = await runDailyBriefingPhase(userName);
+      break;
     }
     case "calendar":
-      return handleCalendarIntent();
+      result = handleCalendarIntent();
+      break;
     case "conversation":
-      return handleConversationIntent(input.transcript);
+      result = handleConversationIntent(input.transcript);
+      break;
     case "email":
-      return runEmailWorkflow(input);
+      result = await runEmailWorkflow(input);
+      break;
     case "unknown":
     default:
-      return handleUnknownIntent();
+      result = handleUnknownIntent();
   }
+
+  logCostDebugSummary(topLevel);
+  return result;
 }
 
 export async function runFullEmailWorkflow(
