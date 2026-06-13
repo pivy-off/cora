@@ -26,7 +26,7 @@ export async function connectGmail(): Promise<{
       ok: false,
       status: "unconfigured",
       message:
-        "Gmail OAuth is not set up on this server. You can use Cora in demo mode — drafts save locally.",
+        "Gmail OAuth is not set up on this server. You can still use Cora in demo mode — saved drafts stay on this device.",
     };
   }
 

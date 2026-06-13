@@ -36,7 +36,7 @@ function ProductControlsInner({
         onClick={onOpenDrafts}
         className="glass-pill rounded-full px-3 py-1.5 text-[11px] font-medium text-[var(--cora-text-muted)] transition hover:text-[var(--cora-text)]"
       >
-        Drafts
+        Saved
       </button>
       {showTypeInstead && (
         <button

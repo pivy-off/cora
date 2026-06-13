@@ -84,6 +84,7 @@ export function useSpeechRecognition() {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
+  const [interimTranscript, setInterimTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const startingRef = useRef(false);
@@ -108,6 +109,7 @@ export function useSpeechRecognition() {
     }
     recognitionRef.current = null;
     setListening(false);
+    setInterimTranscript("");
   }, []);
 
   const stop = useCallback(() => {
@@ -128,6 +130,7 @@ export function useSpeechRecognition() {
 
     setError(null);
     setTranscript("");
+    setInterimTranscript("");
 
     const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Ctor) {
@@ -162,7 +165,9 @@ export function useSpeechRecognition() {
         if (r.isFinal) final += r[0].transcript;
         else interim += r[0].transcript;
       }
-      setTranscript((final || interim).trim());
+      const combined = (final || interim).trim();
+      setTranscript(final.trim() || combined);
+      setInterimTranscript(combined);
     };
 
     recognition.onerror = (ev: SpeechRecognitionErrorEvent) => {
@@ -201,10 +206,12 @@ export function useSpeechRecognition() {
     supported,
     listening,
     transcript,
+    interimTranscript,
     error,
     start,
     stop,
     abort,
     setTranscript,
+    setInterimTranscript,
   };
 }

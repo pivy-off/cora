@@ -14,19 +14,19 @@ function GlassBackgroundInner() {
         }}
       />
       <motion.div
-        className="blob absolute -left-28 top-[-12%] h-[440px] w-[440px] rounded-full opacity-[0.32]"
+        className="blob absolute -left-28 top-[-12%] h-[440px] w-[440px] rounded-full opacity-[0.28]"
         style={{
           background:
-            "radial-gradient(circle, rgba(158,197,232,0.55) 0%, transparent 68%)",
+            "radial-gradient(circle, rgba(232,196,184,0.4) 0%, rgba(158,197,232,0.15) 45%, transparent 68%)",
         }}
         animate={{ x: [0, 24, 0], y: [0, 16, 0] }}
         transition={{ duration: 26, repeat: Infinity, ease: "easeInOut" }}
       />
       <motion.div
-        className="blob absolute -right-24 top-[18%] h-[400px] w-[400px] rounded-full opacity-[0.28]"
+        className="blob absolute -right-24 top-[18%] h-[400px] w-[400px] rounded-full opacity-[0.24]"
         style={{
           background:
-            "radial-gradient(circle, rgba(184,180,232,0.5) 0%, transparent 68%)",
+            "radial-gradient(circle, rgba(184,180,232,0.42) 0%, rgba(232,196,184,0.12) 50%, transparent 68%)",
         }}
         animate={{ x: [0, -20, 0], y: [0, 24, 0] }}
         transition={{ duration: 30, repeat: Infinity, ease: "easeInOut", delay: 3 }}

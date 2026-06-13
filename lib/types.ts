@@ -1,5 +1,20 @@
 export type OrbVisualState = "idle" | "listening" | "thinking" | "speaking" | "done";
 
+/** Voice session UI phase — drives conversational presence indicators */
+export type VoiceSessionPhase =
+  | "idle"
+  | "greeting"
+  | "listening"
+  | "thinking"
+  | "speaking"
+  | "ready"
+  | "fallback";
+
+export type ConversationTurn = {
+  role: "user" | "cora";
+  text: string;
+};
+
 export type CoraFlowState =
   | "idle"
   | "assistant_greeting"

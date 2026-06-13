@@ -3,6 +3,7 @@ import {
   classifyTopLevelIntentAI,
   isTopLevelIntentAIAvailable,
 } from "@/services/orchestration/classifyTopLevelIntentAI";
+import { isOpenAIQuotaOrRateLimitError } from "@/lib/openaiQuota";
 
 export async function POST(request: Request) {
   try {
@@ -28,6 +29,12 @@ export async function POST(request: Request) {
     });
   } catch (e) {
     console.error("[api/classify-intent]", e);
+    if (isOpenAIQuotaOrRateLimitError(e)) {
+      return NextResponse.json(
+        { available: false, quotaExceeded: true, error: "OpenAI quota exceeded" },
+        { status: 429 }
+      );
+    }
     return NextResponse.json(
       { available: true, error: "Classification failed" },
       { status: 500 }

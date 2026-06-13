@@ -9,6 +9,8 @@ import type {
   DraftEmailIntent,
   DockEdge,
   OrbPosition,
+  ConversationTurn,
+  VoiceSessionPhase,
 } from "@/lib/types";
 
 export type AuthStatus =
@@ -40,6 +42,13 @@ type CoraState = {
   authStatus: AuthStatus;
   authMessage: string | null;
   showTextFallback: boolean;
+  voiceFallbackMessage: string | null;
+  voiceSessionPhase: VoiceSessionPhase;
+  lastUserUtterance: string | null;
+  lastCoraResponse: string | null;
+  liveTranscript: string | null;
+  voiceSessionActive: boolean;
+  conversationTurns: ConversationTurn[];
   draftLoading: boolean;
   showDraftHistory: boolean;
   draftRefreshKey: number;
@@ -72,6 +81,13 @@ type CoraState = {
   setAuthStatus: (status: AuthStatus, message?: string | null) => void;
   setOrbStatus: (status: string | null) => void;
   setShowTextFallback: (show: boolean) => void;
+  setVoiceFallbackMessage: (message: string | null) => void;
+  setVoiceSessionPhase: (phase: VoiceSessionPhase) => void;
+  setLastUserUtterance: (text: string | null) => void;
+  setLastCoraResponse: (text: string | null) => void;
+  setLiveTranscript: (text: string | null) => void;
+  setVoiceSessionActive: (active: boolean) => void;
+  appendConversationTurn: (turn: ConversationTurn) => void;
   setDraftLoading: (loading: boolean) => void;
   setShowDraftHistory: (show: boolean) => void;
   bumpDraftRefresh: () => void;
@@ -81,6 +97,7 @@ type CoraState = {
   setVoiceEnabled: (enabled: boolean) => void;
   setSoundsEnabled: (enabled: boolean) => void;
   resetWorkflow: () => void;
+  endVoiceSession: () => void;
   /** Clear email/briefing workflow artifacts before a fresh top-level command */
   clearStaleWorkflowState: () => void;
 };
@@ -106,6 +123,13 @@ export const useCoraStore = create<CoraState>((set) => ({
   authStatus: "unknown",
   authMessage: null,
   showTextFallback: false,
+  voiceFallbackMessage: null,
+  voiceSessionPhase: "idle",
+  lastUserUtterance: null,
+  lastCoraResponse: null,
+  liveTranscript: null,
+  voiceSessionActive: false,
+  conversationTurns: [],
   draftLoading: false,
   showDraftHistory: false,
   draftRefreshKey: 0,
@@ -154,6 +178,18 @@ export const useCoraStore = create<CoraState>((set) => ({
     set({ authStatus, authMessage: authMessage ?? null }),
   setOrbStatus: (orbStatus) => set({ orbStatus }),
   setShowTextFallback: (showTextFallback) => set({ showTextFallback }),
+  setVoiceFallbackMessage: (voiceFallbackMessage) => set({ voiceFallbackMessage }),
+  setVoiceSessionPhase: (voiceSessionPhase) => set({ voiceSessionPhase }),
+  setLastUserUtterance: (lastUserUtterance) => set({ lastUserUtterance }),
+  setLastCoraResponse: (lastCoraResponse) => set({ lastCoraResponse }),
+  setLiveTranscript: (liveTranscript) => set({ liveTranscript }),
+  setVoiceSessionActive: (voiceSessionActive) => set({ voiceSessionActive }),
+  appendConversationTurn: (turn) =>
+    set((s) => ({
+      conversationTurns: [...s.conversationTurns, turn].slice(-12),
+      lastUserUtterance: turn.role === "user" ? turn.text : s.lastUserUtterance,
+      lastCoraResponse: turn.role === "cora" ? turn.text : s.lastCoraResponse,
+    })),
   setDraftLoading: (draftLoading) => set({ draftLoading }),
   setShowDraftHistory: (showDraftHistory) => set({ showDraftHistory }),
   bumpDraftRefresh: () =>
@@ -177,7 +213,29 @@ export const useCoraStore = create<CoraState>((set) => ({
       resolvedContact: null,
       errorMessage: null,
       showTextFallback: false,
+      voiceFallbackMessage: null,
+      voiceSessionPhase: "idle",
+      lastUserUtterance: null,
+      lastCoraResponse: null,
+      liveTranscript: null,
+      voiceSessionActive: false,
+      conversationTurns: [],
       draftLoading: false,
+    }),
+  endVoiceSession: () =>
+    set({
+      flow: "idle",
+      voiceSessionPhase: "idle",
+      voiceSessionActive: false,
+      lastUserUtterance: null,
+      lastCoraResponse: null,
+      liveTranscript: null,
+      conversationTurns: [],
+      showTextFallback: false,
+      voiceFallbackMessage: null,
+      orbStatus: null,
+      statusMessage: null,
+      errorMessage: null,
     }),
   clearStaleWorkflowState: () =>
     set({
@@ -192,6 +250,7 @@ export const useCoraStore = create<CoraState>((set) => ({
       resolvedContact: null,
       errorMessage: null,
       showTextFallback: false,
+      voiceFallbackMessage: null,
       draftLoading: false,
     }),
 }));

@@ -7,7 +7,7 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name.trim();
 }
 
-export const ASSISTANT_GREETING = "What can I help you with?";
+export const ASSISTANT_GREETING = "I'm here. What's on your mind?";
 
 export function askForEmail(recipientName: string): string {
   const first = firstName(recipientName);
@@ -68,6 +68,9 @@ export function didntCatchWho(): string {
   return "I didn't catch who to email. Try again?";
 }
 
+export const VOICE_FALLBACK_MESSAGE =
+  "I missed that. Try again, or type it below.";
+
 export function didntCatchSpeech(): string {
-  return "I didn't catch that. Try again or type instead.";
+  return VOICE_FALLBACK_MESSAGE;
 }

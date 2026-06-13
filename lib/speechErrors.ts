@@ -1,4 +1,6 @@
 /** User-facing copy for Web Speech API error codes */
+import { VOICE_FALLBACK_MESSAGE } from "./assistantCopy";
+
 export function mapSpeechRecognitionError(code: string): string {
   switch (code) {
     case "not-allowed":
@@ -6,15 +8,15 @@ export function mapSpeechRecognitionError(code: string): string {
     case "network":
       return "Speech service unavailable. Check your internet connection and try again.";
     case "no-speech":
-      return "I didn't catch that. Try speaking again.";
+      return VOICE_FALLBACK_MESSAGE;
     case "audio-capture":
-      return "No microphone found. Connect a mic or use Type instead.";
+      return "No microphone found. You can try again, or type it below.";
     case "service-not-allowed":
       return "Speech recognition isn't available in this browser or context.";
     case "aborted":
       return "";
     default:
-      return code ? `Voice error: ${code}` : "Voice unavailable. Use Type instead.";
+      return code ? `Voice error: ${code}` : VOICE_FALLBACK_MESSAGE;
   }
 }
 

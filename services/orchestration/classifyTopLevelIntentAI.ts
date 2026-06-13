@@ -1,4 +1,5 @@
 import type { TopLevelAIClassification, TopLevelIntent } from "@/lib/types";
+import { isOpenAIQuotaOrRateLimitStatus } from "@/lib/openaiQuota";
 
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 
@@ -19,7 +20,9 @@ export function isTopLevelIntentAIAvailable(): boolean {
   return Boolean(process.env.OPENAI_API_KEY?.trim());
 }
 
-const SYSTEM_PROMPT = `You classify voice transcripts for Cora, a voice-first personal Chief of Staff.
+const SYSTEM_PROMPT = `You classify voice transcripts for Cora, a voice-first personal Chief of Staff and life operating system.
+Cora is NOT an email app — email is one capability under "Act". Prefer talk, remember, plan, and review when the user is not clearly asking to reach out to someone.
+
 Respond ONLY with valid JSON matching this schema:
 {
   "intent": "conversation" | "thinking_partner" | "task_capture" | "daily_briefing" | "calendar" | "email" | "memory_teaching" | "unknown",
@@ -209,6 +212,9 @@ export async function classifyTopLevelIntentAI(
   });
 
   if (!res.ok) {
+    if (isOpenAIQuotaOrRateLimitStatus(res.status)) {
+      throw new Error(`OpenAI quota/rate limit: ${res.status}`);
+    }
     throw new Error(`OpenAI error: ${res.status}`);
   }
 

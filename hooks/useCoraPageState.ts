@@ -18,6 +18,13 @@ export function useCoraWorkflowState() {
       statusMessage: s.statusMessage,
       errorMessage: s.errorMessage,
       showTextFallback: s.showTextFallback,
+      voiceFallbackMessage: s.voiceFallbackMessage,
+      voiceSessionPhase: s.voiceSessionPhase,
+      lastUserUtterance: s.lastUserUtterance,
+      lastCoraResponse: s.lastCoraResponse,
+      liveTranscript: s.liveTranscript,
+      voiceSessionActive: s.voiceSessionActive,
+      conversationTurns: s.conversationTurns,
       draftLoading: s.draftLoading,
     }))
   );

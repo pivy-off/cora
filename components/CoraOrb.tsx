@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DockEdge, OrbVisualState } from "@/lib/types";
 import { Waveform } from "./Waveform";
 
-const ORB_SIZE = 52; /* matches --cora-orb-size */
+const ORB_SIZE = 52;
 const EDGE_THRESHOLD = 24;
 const HIDE_THRESHOLD = 8;
 
@@ -43,6 +43,17 @@ function detectEdge(x: number, y: number): DockEdge {
   if (min > EDGE_THRESHOLD) return null;
   const entries = Object.entries(distances) as [DockEdge & string, number][];
   return entries.reduce((a, b) => (a[1] < b[1] ? a : b))[0] as DockEdge;
+}
+
+function orbScaleForState(
+  visualState: OrbVisualState,
+  isDragging: boolean
+): number | number[] {
+  if (isDragging) return 1.06;
+  if (visualState === "listening") return [1, 1.045, 1];
+  if (visualState === "speaking") return [1, 1.035, 1];
+  if (visualState === "thinking") return [1, 1.02, 1];
+  return 1;
 }
 
 export function CoraOrb({
@@ -156,35 +167,56 @@ export function CoraOrb({
 
   if (hidden) return null;
 
-  const glowIntensity =
-    visualState === "listening" ? 1.4 : visualState === "speaking" ? 1.2 : 1;
+  const isIdle = visualState === "idle";
+  const breatheClass = isIdle && !isDragging ? "orb-breathe" : "";
 
   return (
     <motion.div
       className="fixed z-50 touch-none select-none"
       style={{ left: pos.x, top: pos.y, width: ORB_SIZE, height: ORB_SIZE }}
-      animate={{ scale: isDragging ? 1.08 : visualState === "listening" ? [1, 1.05, 1] : 1 }}
+      animate={{ scale: orbScaleForState(visualState, isDragging) }}
       transition={
         isDragging
           ? { type: "spring", stiffness: 420, damping: 26 }
           : visualState === "listening"
-            ? { duration: 1.5, repeat: Infinity, ease: "easeInOut" }
-            : { type: "spring", stiffness: 300, damping: 24 }
+            ? { duration: 2.4, repeat: Infinity, ease: "easeInOut" }
+            : visualState === "speaking"
+              ? { duration: 1.8, repeat: Infinity, ease: "easeInOut" }
+              : visualState === "thinking"
+                ? { duration: 3.6, repeat: Infinity, ease: "easeInOut" }
+                : { type: "spring", stiffness: 280, damping: 28 }
       }
     >
-      {(visualState === "listening" || visualState === "speaking") && (
+      <span
+        className="cora-orb-halo"
+        data-state={visualState}
+        aria-hidden
+      />
+
+      {visualState === "listening" && (
         <>
-          <motion.span
-            className="pointer-events-none absolute inset-0 rounded-full border border-white/60"
-            animate={{ scale: [1, 1.5], opacity: [0.5, 0] }}
-            transition={{ duration: 1.6, repeat: Infinity, ease: "easeOut" }}
-          />
-          <motion.span
-            className="pointer-events-none absolute inset-0 rounded-full border border-[var(--cora-cyan)]/40"
-            animate={{ scale: [1, 1.25], opacity: [0.35, 0] }}
-            transition={{ duration: 1.6, repeat: Infinity, ease: "easeOut", delay: 0.3 }}
-          />
+          {[0, 0.45, 0.9].map((delay) => (
+            <motion.span
+              key={delay}
+              className="cora-orb-ripple"
+              animate={{ scale: [1, 1.55], opacity: [0.42, 0] }}
+              transition={{
+                duration: 2.4,
+                repeat: Infinity,
+                ease: "easeOut",
+                delay,
+              }}
+            />
+          ))}
         </>
+      )}
+
+      {visualState === "speaking" && (
+        <motion.span
+          className="cora-orb-ripple"
+          animate={{ scale: [1, 1.35], opacity: [0.32, 0] }}
+          transition={{ duration: 1.6, repeat: Infinity, ease: "easeOut" }}
+        />
       )}
 
       <button
@@ -194,49 +226,38 @@ export function CoraOrb({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         disabled={disabled}
-        className={`relative flex h-full w-full items-center justify-center overflow-hidden rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cora-cyan)]/40 disabled:opacity-50 ${
-          visualState === "idle" && !isDragging ? "orb-breathe" : ""
-        }`}
-        style={{
-          background:
-            "linear-gradient(155deg, rgba(255,255,255,0.92) 0%, rgba(168,210,240,0.62) 42%, rgba(196,188,232,0.48) 100%)",
-          backdropFilter: "blur(24px) saturate(1.5)",
-          WebkitBackdropFilter: "blur(24px) saturate(1.5)",
-          border: "1px solid rgba(255,255,255,0.82)",
-          boxShadow:
-            visualState === "idle"
-              ? undefined
-              : `var(--cora-shadow-orb), 0 0 ${36 * glowIntensity}px rgba(126,200,227,0.38)`,
-        }}
+        className={`cora-orb-body relative flex h-full w-full items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cora-lavender)]/35 disabled:opacity-50 ${breatheClass}`}
         aria-label={visualState === "listening" ? "Cora is listening" : "Tap Cora"}
       >
-        <span
-          className="pointer-events-none absolute inset-[2px] rounded-full"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(255,255,255,0.55) 0%, transparent 52%)",
-          }}
-        />
-        {visualState === "thinking" && (
-          <motion.div
-            className="pointer-events-none absolute inset-0 rounded-full opacity-40"
+        <span className="cora-orb-shimmer" aria-hidden />
+        <span className="cora-orb-highlight" aria-hidden />
+
+        {visualState !== "done" && (
+          <span
+            className="cora-orb-core"
+            aria-hidden
             style={{
-              background:
-                "conic-gradient(from 0deg, transparent, rgba(255,255,255,0.8), transparent)",
+              opacity: visualState === "idle" ? 1 : visualState === "thinking" ? 0.5 : 0.35,
             }}
-            animate={{ rotate: 360 }}
-            transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
           />
+        )}
+
+        {visualState === "thinking" && (
+          <span className="cora-orb-think-aura" aria-hidden />
+        )}
+
+        {visualState === "speaking" && (
+          <span className="cora-orb-speak-aura" aria-hidden />
         )}
 
         <AnimatePresence mode="wait">
           {visualState === "done" ? (
             <motion.svg
               key="check"
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0 }}
-              className="relative z-10 h-6 w-6 text-white drop-shadow"
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0, opacity: 0 }}
+              className="relative z-10 h-5 w-5 text-white/95 drop-shadow-sm"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -245,28 +266,55 @@ export function CoraOrb({
               <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
             </motion.svg>
           ) : visualState === "thinking" ? (
-            <motion.div key="dots" className="relative z-10 flex gap-1">
+            <motion.div
+              key="think"
+              className="relative z-10 flex gap-[3px]"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
               {[0, 1, 2].map((i) => (
                 <motion.span
                   key={i}
-                  className="h-1.5 w-1.5 rounded-full bg-white/95"
-                  animate={{ opacity: [0.4, 1, 0.4] }}
-                  transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.2 }}
+                  className="h-1 w-1 rounded-full bg-white/90"
+                  style={{ boxShadow: "0 0 4px rgba(184,180,232,0.5)" }}
+                  animate={{ opacity: [0.35, 0.95, 0.35], y: [0, -2, 0] }}
+                  transition={{
+                    duration: 1.4,
+                    repeat: Infinity,
+                    delay: i * 0.22,
+                    ease: "easeInOut",
+                  }}
                 />
               ))}
             </motion.div>
           ) : visualState === "listening" || visualState === "speaking" ? (
-            <motion.div key="wave" className="relative z-10">
-              <Waveform active variant={visualState === "speaking" ? "speak" : "listen"} />
+            <motion.div
+              key="wave"
+              className="relative z-10"
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+            >
+              <Waveform
+                active
+                bars={5}
+                size="sm"
+                variant={visualState === "speaking" ? "speak" : "listen"}
+              />
             </motion.div>
           ) : (
-            <motion.div
-              key="idle"
-              className="relative z-10 flex flex-col items-center gap-0.5"
-            >
-              <span className="h-2 w-2 rounded-full bg-white/90 shadow-sm" />
-              <span className="h-[3px] w-3 rounded-full bg-white/50" />
-            </motion.div>
+            <motion.span
+              key="idle-nucleus"
+              className="relative z-10 block h-2.5 w-2.5 rounded-full"
+              style={{
+                background:
+                  "radial-gradient(circle at 35% 30%, rgba(255,255,255,0.98), rgba(232,196,184,0.6))",
+                boxShadow: "0 0 10px rgba(232,196,184,0.45)",
+              }}
+              animate={{ scale: [1, 1.12, 1], opacity: [0.75, 1, 0.75] }}
+              transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+            />
           )}
         </AnimatePresence>
       </button>

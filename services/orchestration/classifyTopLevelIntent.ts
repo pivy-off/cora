@@ -5,6 +5,11 @@ import type {
 } from "@/lib/types";
 import { parseJsonResponse } from "@/lib/fetchJson";
 import {
+  markClassifyIntentCalled,
+  setTopLevelRouting,
+} from "@/lib/costDebug";
+import { isOpenAIQuotaOrRateLimitStatus } from "@/lib/openaiQuota";
+import {
   AI_CONFIDENCE_THRESHOLD,
 } from "./classifyTopLevelIntentAI";
 
@@ -165,6 +170,7 @@ function logRoutingDebug(payload: {
 async function fetchAIClassification(
   transcript: string
 ): Promise<TopLevelAIClassification | null> {
+  markClassifyIntentCalled();
   try {
     const res = await fetch("/api/classify-intent", {
       method: "POST",
@@ -172,15 +178,25 @@ async function fetchAIClassification(
       body: JSON.stringify({ transcript }),
     });
 
+    if (isOpenAIQuotaOrRateLimitStatus(res.status)) {
+      if (process.env.NODE_ENV === "development") {
+        console.debug("[cora-cost] classify-intent quota/rate-limit — regex fallback");
+      }
+      return null;
+    }
+
     if (!res.ok) return null;
 
     const payload = await parseJsonResponse<{
       available?: boolean;
       classification?: TopLevelAIClassification;
       error?: string;
+      quotaExceeded?: boolean;
     }>(res);
 
-    if (!payload.available || !payload.classification) return null;
+    if (payload.quotaExceeded || !payload.available || !payload.classification) {
+      return null;
+    }
     return payload.classification;
   } catch {
     return null;
@@ -248,6 +264,11 @@ export async function classifyTopLevelIntent(
       normalizedMeaning: ai.normalizedMeaning,
       fallbackUsed: false,
     };
+    setTopLevelRouting(result.intent, {
+      fallbackUsed: false,
+      source: "ai",
+      confidence: ai.confidence,
+    });
     logRoutingDebug({
       transcript: text,
       aiIntent: ai.intent,
@@ -267,6 +288,12 @@ export async function classifyTopLevelIntent(
     confidence: ai?.confidence,
     reasoning: ai?.reasoning,
   };
+
+  setTopLevelRouting(result.intent, {
+    fallbackUsed: true,
+    source: "regex",
+    confidence: ai?.confidence,
+  });
 
   logRoutingDebug({
     transcript: text,

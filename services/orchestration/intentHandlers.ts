@@ -1,41 +1,47 @@
-import { loadPreferences } from "@/lib/storage";
 import { captureTaskFromText } from "@/lib/taskCapture";
 import { applyMemoryTeaching } from "@/lib/memoryTeaching";
+import {
+  respondToCasualGreeting,
+  respondToDecisionHelp,
+  respondToDistress,
+  respondToGoodNews,
+  respondToOverwhelmed,
+  respondToUnknownConversational,
+  respondToVentOrTalk,
+} from "@/lib/conversationalResponses";
 import type { WorkflowResult } from "@/lib/types";
-
-function userFirstName(): string {
-  const name = loadPreferences().userName?.trim() || "there";
-  return name.split(/\s+/)[0] || name;
-}
 
 export function handleConversationIntent(transcript: string): WorkflowResult {
   const lower = transcript.toLowerCase();
 
-  if (/\bhow are you\b/.test(lower)) {
-    return {
-      type: "speak",
-      message: `I'm here and ready to help, ${userFirstName()}. What can I do for you?`,
-    };
+  if (/\bi'?m good\b|\bi am good\b|\bdoing good\b|\bpretty good\b/.test(lower)) {
+    return { type: "speak", message: respondToGoodNews() };
   }
 
-  return {
-    type: "speak",
-    message: `Hey ${userFirstName()}. What can I help you with?`,
-  };
+  if (/\bhow are you\b/.test(lower)) {
+    return { type: "speak", message: respondToCasualGreeting() };
+  }
+
+  return { type: "speak", message: respondToUnknownConversational() };
 }
 
 export function handleThinkingPartnerIntent(transcript: string): WorkflowResult {
   const lower = transcript.toLowerCase();
 
   if (
+    /\bi'?m\s+(?:so\s+)?(?:cooked|done|fried)\b|\bbro\s+i'?m\s+cooked\b|\bngl\b/.test(
+      lower
+    )
+  ) {
+    return { type: "speak", message: respondToDistress() };
+  }
+
+  if (
     /\bi'?m overwhelmed\b|\bi am overwhelmed\b|\bi'?m stressed\b|\bi am stressed\b/.test(
       lower
     )
   ) {
-    return {
-      type: "speak",
-      message: "I'm here. What's weighing on you most?",
-    };
+    return { type: "speak", message: respondToOverwhelmed() };
   }
 
   if (
@@ -44,17 +50,11 @@ export function handleThinkingPartnerIntent(transcript: string): WorkflowResult 
     ) ||
     /\bwhat should i do\b|\bi don'?t know what to focus on\b/.test(lower)
   ) {
-    return {
-      type: "speak",
-      message: "Let's think it through. What's the main decision?",
-    };
+    return { type: "speak", message: respondToDecisionHelp() };
   }
 
   if (/\bbrainstorm\b|\bcan we brainstorm\b/.test(lower)) {
-    return {
-      type: "speak",
-      message: "Of course. Tell me what's going on.",
-    };
+    return { type: "speak", message: respondToVentOrTalk() };
   }
 
   if (
@@ -62,16 +62,10 @@ export function handleThinkingPartnerIntent(transcript: string): WorkflowResult 
       lower
     )
   ) {
-    return {
-      type: "speak",
-      message: "Of course. Tell me what's going on.",
-    };
+    return { type: "speak", message: respondToVentOrTalk() };
   }
 
-  return {
-    type: "speak",
-    message: "I'm here. What's weighing on you most?",
-  };
+  return { type: "speak", message: respondToDistress() };
 }
 
 export function handleTaskCaptureIntent(transcript: string): WorkflowResult {
@@ -79,7 +73,7 @@ export function handleTaskCaptureIntent(transcript: string): WorkflowResult {
   if (!result) {
     return {
       type: "speak",
-      message: "I didn't quite catch that. Want to try again?",
+      message: "I missed that — say it again?",
     };
   }
 
@@ -98,7 +92,7 @@ export function handleTaskCaptureIntent(transcript: string): WorkflowResult {
       return {
         type: "speak",
         message: created
-          ? `Got it. I'll remind you about ${title} tomorrow.`
+          ? `Got it — I'll remind you about ${title} tomorrow.`
           : `Still on it — ${title} for tomorrow.`,
       };
     }
@@ -117,14 +111,14 @@ export function handleTaskCaptureIntent(transcript: string): WorkflowResult {
     return {
       type: "speak",
       message: created
-        ? `I saved that under research — ${title}.`
+        ? `Saved that under research — ${title}.`
         : `Still tracking ${title}.`,
     };
   }
 
   return {
     type: "speak",
-    message: created ? `Got it. I saved ${title}.` : `Still tracking ${title}.`,
+    message: created ? `Got it — ${title}.` : `Still tracking ${title}.`,
   };
 }
 
@@ -132,7 +126,7 @@ export function handleMemoryTeachingIntent(transcript: string): WorkflowResult {
   const message = applyMemoryTeaching(transcript);
   return {
     type: "speak",
-    message: message ?? "Got it. I'll remember that.",
+    message: message ?? "Got it — I'll remember that.",
   };
 }
 
@@ -140,14 +134,13 @@ export function handleCalendarIntent(): WorkflowResult {
   return {
     type: "speak",
     message:
-      "Calendar scheduling is coming soon, but I can still help you think through it.",
+      "Calendar's not wired up yet — but I can help you think through the timing.",
   };
 }
 
 export function handleUnknownIntent(): WorkflowResult {
   return {
     type: "speak",
-    message:
-      "I'm not sure what you want me to do yet. Do you want me to make a reminder, draft an email, or talk it through?",
+    message: respondToUnknownConversational(),
   };
 }

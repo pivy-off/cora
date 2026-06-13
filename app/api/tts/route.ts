@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { CORA_OPENAI_TTS } from "@/lib/coraVoiceProfile";
+import { isOpenAIQuotaOrRateLimitStatus } from "@/lib/openaiQuota";
 
 function hasOpenAIKey(): boolean {
   return Boolean(process.env.OPENAI_API_KEY?.trim());
@@ -46,7 +47,14 @@ export async function POST(request: Request) {
     });
 
     if (!res.ok) {
-      console.error("[api/tts] OpenAI error:", res.status, await res.text());
+      const errText = await res.text();
+      console.error("[api/tts] OpenAI error:", res.status, errText);
+      if (isOpenAIQuotaOrRateLimitStatus(res.status)) {
+        return NextResponse.json(
+          { error: "OpenAI quota exceeded", quotaExceeded: true },
+          { status: 429 }
+        );
+      }
       return NextResponse.json(
         { error: "TTS generation failed" },
         { status: 502 }

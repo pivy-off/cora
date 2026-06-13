@@ -29,7 +29,7 @@ export function DraftHistory({ open, onClose, refreshKey = 0 }: DraftHistoryProp
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            aria-label="Close drafts"
+            aria-label="Close saved items"
           />
           <motion.aside
             className="glass-panel fixed bottom-0 left-0 right-0 z-50 max-h-[70dvh] overflow-hidden rounded-t-[28px] sm:left-6 sm:right-auto sm:bottom-6 sm:max-h-[480px] sm:w-[380px] sm:rounded-[28px]"
@@ -41,10 +41,10 @@ export function DraftHistory({ open, onClose, refreshKey = 0 }: DraftHistoryProp
             <div className="flex items-center justify-between border-b border-white/50 px-5 py-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--cora-blue)]">
-                  Recent drafts
+                  Saved drafts
                 </p>
                 <p className="text-sm text-[var(--cora-text-muted)]">
-                  Saved on this device
+                  Act · email workflows on this device
                 </p>
               </div>
               <button
@@ -58,8 +58,9 @@ export function DraftHistory({ open, onClose, refreshKey = 0 }: DraftHistoryProp
 
             <div className="overflow-y-auto px-4 py-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {drafts.length === 0 ? (
-                <p className="py-8 text-center text-sm text-[var(--cora-text-muted)]">
-                  No drafts yet. Tap the orb and ask Cora to email someone.
+                <p className="py-8 text-center text-sm leading-relaxed text-[var(--cora-text-muted)]">
+                  Nothing saved yet. When you draft a message through Act mode,
+                  it&apos;ll show up here for review.
                 </p>
               ) : (
                 <ul className="space-y-2">

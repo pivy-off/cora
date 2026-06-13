@@ -1,4 +1,5 @@
 import type { DraftEmailIntent, WorkflowAction } from "@/lib/types";
+import { isOpenAIQuotaOrRateLimitStatus } from "@/lib/openaiQuota";
 
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 
@@ -20,10 +21,11 @@ export async function extractIntent(transcript: string): Promise<DraftEmailInten
 async function extractIntentWithOpenAI(
   transcript: string
 ): Promise<DraftEmailIntent> {
-  const system = `You extract workflow intent from voice commands. Respond ONLY with valid JSON.
+  const system = `You extract email workflow sub-intent from voice commands. The user has already been routed to the email workflow.
+Respond ONLY with valid JSON.
 Schema:
 {
-  "action": "draft_email" | "follow_up" | "reply" | "schedule_meeting" | "daily_briefing" | "unknown",
+  "action": "draft_email" | "follow_up" | "reply" | "schedule_meeting" | "unknown",
   "recipientName": string,
   "tone": string,
   "messageSummary": string,
@@ -36,11 +38,8 @@ Actions:
 - follow_up (continue prior thread)
 - reply (respond to someone)
 - schedule_meeting (calendar — extract details if present)
-- daily_briefing (user asks about their day, schedule today, briefing, priorities)
-Examples of daily_briefing: "What do I have today?", "Brief me for today", "What's my day looking like?"
 If user says "follow up with X" or "reply to X" without message, use context hints in the transcript.
-If missing critical info, set needsClarification true with a short question.
-For daily_briefing, set needsClarification false and leave recipientName empty.`;
+If missing critical info, set needsClarification true with a short question.`;
 
   const res = await fetch(OPENAI_URL, {
     method: "POST",
@@ -59,7 +58,12 @@ For daily_briefing, set needsClarification false and leave recipientName empty.`
     }),
   });
 
-  if (!res.ok) throw new Error(`OpenAI error: ${res.status}`);
+  if (!res.ok) {
+    if (isOpenAIQuotaOrRateLimitStatus(res.status)) {
+      throw new Error(`OpenAI quota/rate limit: ${res.status}`);
+    }
+    throw new Error(`OpenAI error: ${res.status}`);
+  }
 
   const data = await res.json();
   const parsed = JSON.parse(
@@ -89,13 +93,7 @@ export function mockExtractIntent(transcript: string): DraftEmailIntent {
   const lower = text.toLowerCase();
 
   let action: WorkflowAction = "draft_email";
-  if (
-    /\b(what do i have today|what'?s my schedule(?:\s+today)?|brief me(?:\s+for\s+today)?|what'?s my day(?:\s+looking\s+like)?|daily briefing|my day today)\b/i.test(
-      lower
-    )
-  ) {
-    action = "daily_briefing";
-  } else if (/\bfollow\s*up\b/i.test(lower)) action = "follow_up";
+  if (/\bfollow\s*up\b/i.test(lower)) action = "follow_up";
   else if (/\breply\s+to\b/i.test(lower)) action = "reply";
   else if (/\bschedule\b/i.test(lower)) action = "schedule_meeting";
 
@@ -137,19 +135,6 @@ export function mockExtractIntent(transcript: string): DraftEmailIntent {
   else if (/friendly|warm/i.test(lower)) tone = "friendly";
 
   const isFollowUp = action === "follow_up" || action === "reply";
-
-  if (action === "daily_briefing") {
-    return {
-      action,
-      recipientName: "",
-      tone: "professional",
-      messageSummary: "",
-      needsClarification: false,
-      clarifyingQuestion: null,
-      isFollowUp: false,
-      contextInteractionId: null,
-    };
-  }
 
   const needsClarification = false;
 

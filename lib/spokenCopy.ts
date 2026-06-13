@@ -54,17 +54,17 @@ export function forSpeech(text: string): string {
 }
 
 export const spoken = {
-  greeting: "What can I help you with?",
+  greeting: "I'm here. What's on your mind?",
   giveMeASecond: "Give me a second.",
   gotIt: "Got it.",
-  listening: "I'm listening.",
+  listening: "I'm listening…",
   briefingIntro: "Here's your day.",
   draftReadyGmail: "Your draft's ready in Gmail.",
   draftSavedLocally: "I've saved your draft.",
   signedOut: "You're signed out.",
   cancelled: "Okay, cancelled.",
   reconnectGmail: "You'll need to reconnect Gmail first.",
-  didntCatch: "I didn't catch that — try again or type it.",
+  didntCatch: "I missed that. Try again, or type it below.",
   didntCatchWho: "I didn't catch who to email.",
   sayYesOrNo: "Just say yes or no.",
   invalidEmail: "That email doesn't look right.",

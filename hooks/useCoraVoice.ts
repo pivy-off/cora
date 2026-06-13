@@ -23,17 +23,31 @@ export function useCoraVoice({
   const tts = useSpeechSynthesis(voiceEnabled);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const transcriptHandledRef = useRef(false);
+  const listeningLockedRef = useRef(false);
 
-  const cancelListening = useCallback(() => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    stt.abort();
-    tts.cancel();
+  const stopListening = useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    listeningLockedRef.current = false;
+    try {
+      stt.abort();
+    } catch {
+      /* ignore */
+    }
     transcriptHandledRef.current = true;
     onListeningChange?.(false);
-  }, [stt, tts, onListeningChange]);
+  }, [stt, onListeningChange]);
+
+  const cancelListening = useCallback(() => {
+    stopListening();
+    tts.cancel();
+  }, [stopListening, tts]);
 
   const speak = useCallback(
     (message: string, onEnd?: () => void) => {
+      stopListening();
       onSpeakingChange?.(true);
       tts.speak(message, {
         onEnd: () => {
@@ -42,10 +56,18 @@ export function useCoraVoice({
         },
       });
     },
-    [tts, onSpeakingChange]
+    [tts, onSpeakingChange, stopListening]
   );
 
   const startListening = useCallback(async () => {
+    if (tts.speaking || listeningLockedRef.current) {
+      return {
+        ok: false as const,
+        reason: "blocked" as const,
+        error: "Cora is busy",
+      };
+    }
+
     transcriptHandledRef.current = false;
     tts.cancel();
 
@@ -58,11 +80,13 @@ export function useCoraVoice({
       };
     }
 
+    listeningLockedRef.current = true;
     onListeningChange?.(true);
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => {
       stt.stop();
+      listeningLockedRef.current = false;
       onListeningChange?.(false);
     }, listenTimeoutMs);
 
@@ -70,7 +94,11 @@ export function useCoraVoice({
   }, [stt, tts, onListeningChange, listenTimeoutMs]);
 
   const handleListeningEnd = useCallback(() => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    listeningLockedRef.current = false;
 
     if (stt.transcript && !transcriptHandledRef.current) {
       transcriptHandledRef.current = true;
@@ -83,6 +111,7 @@ export function useCoraVoice({
     tts,
     speak,
     startListening,
+    stopListening,
     cancelListening,
     handleListeningEnd,
     isListening: stt.listening,

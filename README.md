@@ -1,10 +1,10 @@
 # Cora
 
-**A better Siri for completing workflows.**
+**Your personal chief of staff — a voice-first life operating system.**
 
-Cora is a voice-first AI command layer — not a chatbot. Tap a floating orb, speak naturally, review the result, and confirm. Cora handles email drafts, remembers context, and keeps you in control.
+Cora helps you talk things through, remember what matters, plan your day, take action (including email), and review what's urgent. Tap the orb, speak naturally, stay in control.
 
-> *Siri can answer questions. Cora completes workflows.*
+> *Not just answers — real help across your life.*
 
 <p align="center">
   <em>Demo GIF placeholder — add <code>docs/demo.gif</code> for your LinkedIn post</em>
@@ -18,12 +18,12 @@ Cora is a voice-first AI command layer — not a chatbot. Tap a floating orb, sp
 |------------|-------------|
 | **Floating orb** | Draggable, dockable, hideable — the product *is* the orb |
 | **Voice-first** | Web Speech API + optional text fallback |
-| **Email workflows** | Intent → contact → draft → confirm → save |
+| **Five modes** | Talk · Remember · Plan · Act · Review |
+| **Act (email)** | Draft & follow-up workflows when you ask |
 | **Gmail integration** | Real OAuth drafts (never auto-send) |
-| **Memory** | Recipients, tones, recent interactions (local-first) |
-| **Context** | "Follow up with Kadija" uses prior context |
+| **Memory** | Tasks, preferences, relationships (local-first) |
 | **Demo mode** | Full experience without Google credentials |
-| **Glass UI** | Calm, Apple-inspired translucent design |
+| **Glass UI** | Calm, personal, living presence |
 
 ---
 
