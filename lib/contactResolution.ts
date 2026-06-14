@@ -1,7 +1,7 @@
 import type { Contact, ContactSource } from "./types";
 import { isRealRecipientEmail } from "./emailValidation";
 import { MOCK_CONTACTS } from "./contacts";
-import { getConversationContext } from "./memory";
+import { getConversationContext } from "./interactionMemory";
 import { searchConfirmedContacts } from "./contactMemory";
 import { scoreNameMatch } from "./nameMatch";
 import {

@@ -1,6 +1,6 @@
 import type { Contact } from "./types";
 import { loadPreferences } from "./storage";
-import { getPreferredTone } from "./memory";
+import { getPreferredTone } from "./interactionMemory";
 
 const CASUAL_HINTS = /\b(friend|buddy|mom|dad|bro|sis|mate|casual|hey)\b/i;
 const PROFESSIONAL_HINTS =

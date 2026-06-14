@@ -12,6 +12,7 @@ import { DraftHistory } from "@/components/DraftHistory";
 import { DemoSuggestions } from "@/components/DemoSuggestions";
 import { CoraModeHints } from "@/components/CoraModeHints";
 import { ProductControls } from "@/components/ProductControls";
+import { MemoryDebugPanel } from "@/components/MemoryDebugPanel";
 import { DockHandle } from "@/components/DockHandle";
 import { GlassBackground } from "@/components/GlassBackground";
 import { Onboarding } from "@/components/Onboarding";
@@ -28,7 +29,7 @@ import {
 import { useCoraVoice } from "@/hooks/useCoraVoice";
 import { connectGmail } from "@/lib/connectGmail";
 import { saveConfirmedContact } from "@/lib/contactMemory";
-import { saveInteraction, savePreferenceTone } from "@/lib/memory";
+import { saveInteraction, savePreferenceTone } from "@/lib/interactionMemory";
 import { parseYesNo } from "@/lib/parseYesNo";
 import { createMockDraftId, saveMockDraft } from "@/lib/mockDrafts";
 import { playListenEnd, playListenStart, playSuccess, playTap } from "@/lib/sounds";
@@ -181,6 +182,8 @@ function flowToUiMode(
 export default function Home() {
   const [mounted, setMounted] = useState(false);
   const [setupComplete, setSetupComplete] = useState(false);
+  const [memoryDebugOpen, setMemoryDebugOpen] = useState(false);
+  const isDev = process.env.NODE_ENV === "development";
 
   const {
     flow,
@@ -1093,7 +1096,17 @@ export default function Home() {
           s.setVoiceSessionPhase("ready");
         }}
         showTypeInstead={flow === "idle" && !voiceSessionActive}
+        onOpenMemoryDebug={
+          isDev ? () => setMemoryDebugOpen(true) : undefined
+        }
       />
+      )}
+
+      {isDev && (
+        <MemoryDebugPanel
+          open={memoryDebugOpen}
+          onClose={() => setMemoryDebugOpen(false)}
+        />
       )}
 
       <DraftHistory

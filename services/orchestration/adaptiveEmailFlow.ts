@@ -30,7 +30,7 @@ import {
 import {
   getConversationContext,
   getInteractionById,
-} from "@/lib/memory";
+} from "@/lib/interactionMemory";
 
 export function hasMessageContent(intent: DraftEmailIntent): boolean {
   return Boolean(intent.messageSummary?.trim());

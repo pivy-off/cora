@@ -10,6 +10,7 @@ type ProductControlsProps = {
   onOpenDrafts: () => void;
   onTypeInstead: () => void;
   showTypeInstead: boolean;
+  onOpenMemoryDebug?: () => void;
 };
 
 function ProductControlsInner({
@@ -20,6 +21,7 @@ function ProductControlsInner({
   onOpenDrafts,
   onTypeInstead,
   showTypeInstead,
+  onOpenMemoryDebug,
 }: ProductControlsProps) {
   return (
     <div className="fixed bottom-6 left-6 z-20 flex items-center gap-1.5 pb-[env(safe-area-inset-bottom)] sm:left-8">
@@ -45,6 +47,15 @@ function ProductControlsInner({
           className="rounded-full px-2 py-1.5 text-[11px] text-[var(--cora-text-muted)] transition hover:text-[var(--cora-text)]"
         >
           Type
+        </button>
+      )}
+      {onOpenMemoryDebug && (
+        <button
+          type="button"
+          onClick={onOpenMemoryDebug}
+          className="rounded-full px-2 py-1.5 text-[11px] text-[var(--cora-text-muted)]/70 transition hover:text-[var(--cora-text-muted)]"
+        >
+          Mem
         </button>
       )}
       <button

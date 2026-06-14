@@ -16,7 +16,7 @@ import {
 import {
   getConversationContext,
   getPreferredTone,
-} from "@/lib/memory";
+} from "@/lib/interactionMemory";
 import { loadPreferences } from "@/lib/storage";
 import { inferToneForRecipient } from "@/lib/toneInference";
 import {
@@ -38,9 +38,9 @@ import {
   handleConversationIntent,
   handleMemoryTeachingIntent,
   handleTaskCaptureIntent,
-  handleThinkingPartnerIntent,
   handleUnknownIntent,
 } from "./intentHandlers";
+import { handleThinkingPartnerIntent } from "./thinkingPartner";
 
 export type WorkflowInput = {
   transcript: string;
@@ -269,7 +269,7 @@ export async function runCoraWorkflow(
       result = handleMemoryTeachingIntent(input.transcript);
       break;
     case "thinking_partner":
-      result = handleThinkingPartnerIntent(input.transcript);
+      result = await handleThinkingPartnerIntent(input.transcript);
       break;
     case "task_capture":
       result = handleTaskCaptureIntent(input.transcript);

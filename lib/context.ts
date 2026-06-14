@@ -7,7 +7,7 @@ import {
   getConversationContext,
   getLastInteractionForRecipient,
   getPreferredTone,
-} from "./memory";
+} from "./interactionMemory";
 
 const FOLLOW_UP_PATTERNS = [
   /\bfollow\s*up\b/i,

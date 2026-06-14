@@ -1,13 +1,11 @@
 import { captureTaskFromText } from "@/lib/taskCapture";
 import { applyMemoryTeaching } from "@/lib/memoryTeaching";
+import { writeMemoryFromTeaching } from "@/lib/memory";
+import { getDefaultUserId } from "@/lib/memory";
 import {
   respondToCasualGreeting,
-  respondToDecisionHelp,
-  respondToDistress,
   respondToGoodNews,
-  respondToOverwhelmed,
   respondToUnknownConversational,
-  respondToVentOrTalk,
 } from "@/lib/conversationalResponses";
 import type { WorkflowResult } from "@/lib/types";
 
@@ -23,49 +21,6 @@ export function handleConversationIntent(transcript: string): WorkflowResult {
   }
 
   return { type: "speak", message: respondToUnknownConversational() };
-}
-
-export function handleThinkingPartnerIntent(transcript: string): WorkflowResult {
-  const lower = transcript.toLowerCase();
-
-  if (
-    /\bi'?m\s+(?:so\s+)?(?:cooked|done|fried)\b|\bbro\s+i'?m\s+cooked\b|\bngl\b/.test(
-      lower
-    )
-  ) {
-    return { type: "speak", message: respondToDistress() };
-  }
-
-  if (
-    /\bi'?m overwhelmed\b|\bi am overwhelmed\b|\bi'?m stressed\b|\bi am stressed\b/.test(
-      lower
-    )
-  ) {
-    return { type: "speak", message: respondToOverwhelmed() };
-  }
-
-  if (
-    /\bhelp me decide\b|\bi need help deciding\b|\bshould i .+\s+or\s+.+/i.test(
-      transcript
-    ) ||
-    /\bwhat should i do\b|\bi don'?t know what to focus on\b/.test(lower)
-  ) {
-    return { type: "speak", message: respondToDecisionHelp() };
-  }
-
-  if (/\bbrainstorm\b|\bcan we brainstorm\b/.test(lower)) {
-    return { type: "speak", message: respondToVentOrTalk() };
-  }
-
-  if (
-    /\bi need advice\b|\bhelp me think\b|\btalk me through\b|\bthink through\b|\bcan we talk\b|\bi need to talk\b/.test(
-      lower
-    )
-  ) {
-    return { type: "speak", message: respondToVentOrTalk() };
-  }
-
-  return { type: "speak", message: respondToDistress() };
 }
 
 export function handleTaskCaptureIntent(transcript: string): WorkflowResult {
@@ -123,6 +78,7 @@ export function handleTaskCaptureIntent(transcript: string): WorkflowResult {
 }
 
 export function handleMemoryTeachingIntent(transcript: string): WorkflowResult {
+  writeMemoryFromTeaching(getDefaultUserId(), transcript);
   const message = applyMemoryTeaching(transcript);
   return {
     type: "speak",

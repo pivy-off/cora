@@ -5,7 +5,7 @@ import { parseJsonResponse } from "@/lib/fetchJson";
 import {
   getConversationContext,
   getInteractionById,
-} from "@/lib/memory";
+} from "@/lib/interactionMemory";
 import type { WorkflowInput } from "./workflow";
 
 export function blockDemoContactForGmail(
