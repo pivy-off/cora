@@ -61,6 +61,12 @@ import {
   VOICE_FALLBACK_MESSAGE,
 } from "@/lib/assistantCopy";
 import { isValidEmail } from "@/lib/emailValidation";
+import { parseClarificationAnswer, extractEmailFromText } from "@/lib/clarifyParsing";
+import {
+  isAwaitingClarification,
+  isAwaitingConfirmation,
+  applyRecipientCorrectionToCard,
+} from "@/lib/clarifyContinuation";
 import {
   spoken,
   spokenClarifyQuestion,
@@ -418,15 +424,27 @@ export default function Home() {
         }
         s.setFlow(clarifyFlowState(result.clarifyKind ?? "message"));
         s.setOrbStatus(null);
-        announce(
+        const spokenQuestion = spokenClarifyQuestion(
+          result.clarifyKind,
           result.question,
-          true,
-          spokenClarifyQuestion(
-            result.clarifyKind,
-            result.question,
-            result.intent.recipientName
-          )
+          result.intent.recipientName
         );
+        // In an active voice session, keep the turn going: ask, then reopen the
+        // mic so the user can answer without tapping. The pending clarify state
+        // (pendingIntent + clarifyKind) routes the answer back here.
+        if (s.voiceSessionActive && s.voiceEnabled) {
+          s.setSessionCoraLine(result.question);
+          s.setLastCoraResponse(result.question);
+          s.appendConversationTurn({ role: "cora", text: result.question });
+          s.setVoiceSessionPhase("speaking");
+          s.setStatusMessage(result.question);
+          setTimeout(() => useCoraStore.getState().setStatusMessage(null), 4000);
+          voiceRef.current?.speak(spokenQuestion, () => {
+            setTimeout(() => void beginListeningRef.current?.(), 150);
+          });
+        } else {
+          announce(result.question, true, spokenQuestion);
+        }
         return;
       }
 
@@ -639,16 +657,19 @@ export default function Home() {
       }
 
       if (s.clarifyKind === "email") {
-        if (!isValidEmail(answer)) {
+        // The answer may carry the email alone, or the email plus the message
+        // in one natural sentence ("Her email is x@y.com. Tell her ...").
+        const { email, message } = parseClarificationAnswer(answer);
+        if (!email || !isValidEmail(email)) {
           s.setErrorMessage(spoken.invalidEmail);
           return;
         }
         s.setClarifyQuestion(null);
         s.setClarifyKind(null);
         const contact: Contact = {
-          id: `manual_${answer.trim()}`,
+          id: `manual_${email}`,
           name: intent.recipientName,
-          email: answer.trim(),
+          email,
           source: "manual",
         };
         saveConfirmedContact({
@@ -657,16 +678,47 @@ export default function Home() {
           source: "manual",
           alias: intent.recipientName,
         });
-        void continueWithContact(contact);
+        const updatedIntent: DraftEmailIntent = message
+          ? {
+              ...intent,
+              messageSummary: message,
+              needsClarification: false,
+              clarifyingQuestion: null,
+            }
+          : intent;
+        s.setPendingIntent(updatedIntent);
+        void continueWithContact(contact, updatedIntent);
         return;
       }
 
+      // Message clarification. The answer may also contain an inline email
+      // (correction) alongside the message.
       s.setClarifyQuestion(null);
       s.setClarifyKind(null);
-      const contact = s.resolvedContact;
+      const { email: inlineEmail, message: parsedMessage } =
+        parseClarificationAnswer(answer);
+      let contact = s.resolvedContact;
+
+      if (inlineEmail && isValidEmail(inlineEmail)) {
+        contact = {
+          id: `manual_${inlineEmail}`,
+          name: contact?.name ?? intent.recipientName,
+          email: inlineEmail,
+          source: "manual",
+        };
+        s.setResolvedContact(contact);
+        saveConfirmedContact({
+          name: contact.name,
+          email: contact.email,
+          source: "manual",
+          alias: intent.recipientName,
+        });
+      }
+
+      const finalMessage = parsedMessage || answer.trim();
       const updatedIntent: DraftEmailIntent = {
         ...intent,
-        messageSummary: answer.trim(),
+        messageSummary: finalMessage,
         needsClarification: false,
         clarifyingQuestion: null,
       };
@@ -675,7 +727,7 @@ export default function Home() {
       if (contact) {
         void continueWithContact(contact, updatedIntent);
       } else {
-        void processTranscript(answer, updatedIntent);
+        void processTranscript(finalMessage, updatedIntent);
       }
     },
     [announce, continueWithContact, processTranscript]
@@ -686,6 +738,68 @@ export default function Home() {
 
   const processTranscriptRef = useRef(processTranscript);
   processTranscriptRef.current = processTranscript;
+
+  const handleCreateDraftRef = useRef<
+    (edited: { subject: string; body: string }) => void
+  >(() => {});
+
+  // Voice interaction while a draft is on screen: recipient correction or a
+  // spoken confirmation. Never sends — only creates a Gmail draft.
+  const handleConfirmationVoice = useCallback(
+    (text: string) => {
+      const s = useCoraStore.getState();
+      const card = s.actionCard;
+      if (!card) return;
+
+      const correctionEmail = extractEmailFromText(text);
+      if (correctionEmail && isValidEmail(correctionEmail)) {
+        const updatedCard = applyRecipientCorrectionToCard(card, correctionEmail);
+        s.setActionCard(updatedCard);
+        s.setResolvedContact({
+          id: `manual_${correctionEmail}`,
+          name: card.recipientName,
+          email: correctionEmail,
+          source: "manual",
+        });
+        saveConfirmedContact({
+          name: card.recipientName,
+          email: correctionEmail,
+          source: "manual",
+          alias: card.recipientName,
+        });
+        s.setFlow("awaiting_confirmation");
+        announce(
+          `Updated to ${correctionEmail}.`,
+          true,
+          `Okay, I'll use ${correctionEmail}. Ready when you are.`
+        );
+        return;
+      }
+
+      const yn = parseYesNo(text);
+      if (yn === "yes") {
+        s.setFlow("awaiting_confirmation");
+        handleCreateDraftRef.current({ subject: card.subject, body: card.body });
+        return;
+      }
+      if (yn === "no") {
+        s.resetWorkflow();
+        voiceRef.current?.stt.setTranscript("");
+        return;
+      }
+
+      s.setFlow("awaiting_confirmation");
+      announce(
+        "You can review it, say a new email address, or say yes to save the draft.",
+        true,
+        "You can review it, give me a different email address, or say yes to save the draft."
+      );
+    },
+    [announce]
+  );
+
+  const handleConfirmationVoiceRef = useRef(handleConfirmationVoice);
+  handleConfirmationVoiceRef.current = handleConfirmationVoice;
 
   const routeTranscript = useCallback((text: string) => {
     const s = useCoraStore.getState();
@@ -705,8 +819,14 @@ export default function Home() {
     window.setTimeout(() => {
       const st = useCoraStore.getState();
       if (st.voiceSessionPhase !== "understanding") return;
-      if (CLARIFY_FLOWS.includes(st.flow)) {
+      // Route on persisted workflow state, NOT on `flow` (which beginListening
+      // overwrites with "listening_for_command" when the mic reopens).
+      if (isAwaitingClarification(st)) {
         handleClarifyAnswerRef.current(text);
+        return;
+      }
+      if (isAwaitingConfirmation(st)) {
+        handleConfirmationVoiceRef.current(text);
         return;
       }
       void processTranscriptRef.current(text).catch((err) => {
@@ -1001,6 +1121,8 @@ export default function Home() {
       s.setDraftLoading(false);
     }
   };
+
+  handleCreateDraftRef.current = handleCreateDraft;
 
   if (!mounted) {
     return (

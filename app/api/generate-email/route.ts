@@ -4,13 +4,15 @@ import { generateEmailContent } from "@/services/ai";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { recipientName, messageSummary, tone, context, isFollowUp } = body as {
-      recipientName?: string;
-      messageSummary?: string;
-      tone?: string;
-      context?: string;
-      isFollowUp?: boolean;
-    };
+    const { recipientName, messageSummary, tone, context, isFollowUp, senderName } =
+      body as {
+        recipientName?: string;
+        messageSummary?: string;
+        tone?: string;
+        context?: string;
+        isFollowUp?: boolean;
+        senderName?: string;
+      };
 
     if (!recipientName?.trim() || !messageSummary?.trim()) {
       return NextResponse.json(
@@ -25,6 +27,7 @@ export async function POST(request: Request) {
       tone: tone?.trim() || "professional",
       context,
       isFollowUp,
+      senderName: senderName?.trim() || undefined,
     });
 
     return NextResponse.json(email);

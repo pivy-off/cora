@@ -6,6 +6,7 @@ import {
   getConversationContext,
   getInteractionById,
 } from "@/lib/interactionMemory";
+import { loadPreferences } from "@/lib/storage";
 import type { WorkflowInput } from "./workflow";
 
 export function blockDemoContactForGmail(
@@ -37,6 +38,8 @@ export async function runEmailGenerationPhase(
       ? `Prior interaction: ${prior.messageSummary} (${prior.tone})`
       : undefined);
 
+  const senderName = loadPreferences().userName?.trim() || undefined;
+
   const res = await fetch("/api/generate-email", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -46,6 +49,7 @@ export async function runEmailGenerationPhase(
       tone: intent.tone,
       context: summary,
       isFollowUp: intent.isFollowUp,
+      senderName,
     }),
   });
 
