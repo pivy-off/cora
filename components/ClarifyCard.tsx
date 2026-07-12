@@ -82,23 +82,27 @@ export function ClarifyCard({
             if (e.key === "Enter" && answer.trim()) onSubmit(answer.trim());
           }}
         />
-        <div className="mt-3 flex justify-end gap-2">
+        <div className="mt-3 flex items-center justify-end gap-2">
           {onVoiceHint && (
             <button
               type="button"
               onClick={onVoiceHint}
-              className="mr-auto text-xs text-[var(--cora-blue)]"
+              className="mr-auto rounded-full px-2 py-2 text-xs font-medium text-[var(--cora-blue)]"
             >
               Use voice
             </button>
           )}
-          <button type="button" onClick={onCancel} className="text-sm text-[var(--cora-text-muted)]">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-full px-3 py-2.5 text-sm text-[var(--cora-text-muted)]"
+          >
             Cancel
           </button>
           <button
             type="button"
             onClick={() => answer.trim() && onSubmit(answer.trim())}
-            className="glass-button-primary rounded-full px-4 py-2 text-sm font-medium"
+            className="glass-button-primary rounded-full px-5 py-2.5 text-sm font-medium"
           >
             Continue
           </button>

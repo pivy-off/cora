@@ -1,13 +1,12 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { CORA_MODES, MODE_EXAMPLE_UTTERANCES } from "@/lib/coraModes";
+import { MODE_EXAMPLE_UTTERANCES } from "@/lib/coraModes";
 
-const ONBOARDING_EXAMPLES = [
-  MODE_EXAMPLE_UTTERANCES.talk,
-  MODE_EXAMPLE_UTTERANCES.remember,
-  MODE_EXAMPLE_UTTERANCES.plan,
-  MODE_EXAMPLE_UTTERANCES.act,
+const EXAMPLE_COMMANDS = [
+  "Draft an email to Rachel about the poster.",
+  "What does my afternoon look like?",
+  "Remind me to submit my application tonight.",
 ];
 
 const DEMO_COMMAND = MODE_EXAMPLE_UTTERANCES.act;
@@ -51,44 +50,19 @@ export function Onboarding({
           <span className="h-3.5 w-3.5 rounded-full bg-white/95 shadow-inner" />
         </motion.div>
 
-        <p className="text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--cora-blue)]">
+        <h1 className="text-center text-[32px] font-semibold tracking-tight text-[var(--cora-text)]">
           Cora
-        </p>
-        <h1 className="mt-2 text-center text-[28px] font-semibold tracking-tight text-[var(--cora-text)]">
-          Meet Cora.
         </h1>
-        <p className="mt-2 text-center text-[15px] leading-relaxed text-[var(--cora-text-muted)]">
-          Your personal chief of staff — a life operating system that makes
-          every day easier.
+        <p className="mt-2 text-center text-[16px] font-medium leading-relaxed text-[var(--cora-text)]">
+          Your voice-first AI chief of staff.
         </p>
-        <p className="mt-3 text-center text-sm leading-relaxed text-[var(--cora-text-muted)]">
-          Talk through what&apos;s on your mind, remember what matters, plan your
-          day, take action when you&apos;re ready — and review what needs
-          attention. You always stay in control.
+        <p className="mt-2 text-center text-sm leading-relaxed text-[var(--cora-text-muted)]">
+          Turn natural conversation into real actions across email, calendar,
+          tasks, and memory.
         </p>
 
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
-          {CORA_MODES.map((mode) => (
-            <span
-              key={mode.id}
-              className="glass-pill rounded-full px-3 py-1 text-[11px] text-[var(--cora-text-muted)]"
-            >
-              <span className="font-medium text-[var(--cora-text)]">{mode.label}</span>
-              <span className="mx-1 opacity-40">·</span>
-              {mode.hint}
-            </span>
-          ))}
-        </div>
-
-        <p className="mt-6 text-center text-xs text-[var(--cora-text-muted)]">
-          Not just answers —{" "}
-          <span className="font-medium text-[var(--cora-text)]">
-            real help across your life.
-          </span>
-        </p>
-
-        <ul className="mt-6 space-y-2.5">
-          {ONBOARDING_EXAMPLES.map((ex) => (
+        <ul className="mt-7 space-y-2.5">
+          {EXAMPLE_COMMANDS.map((ex) => (
             <li
               key={ex}
               className="glass-pill rounded-2xl px-4 py-3 text-sm leading-snug text-[var(--cora-text)]"
@@ -104,7 +78,7 @@ export function Onboarding({
             onClick={onTryDemo}
             className="glass-button-primary w-full rounded-2xl py-3.5 text-sm font-semibold transition active:scale-[0.98]"
           >
-            Get started
+            Try Demo
           </button>
           {gmailConfigured ? (
             <button
@@ -112,23 +86,15 @@ export function Onboarding({
               onClick={onConnectGmail}
               className="glass-button-secondary w-full rounded-2xl py-3.5 text-sm font-medium transition active:scale-[0.98]"
             >
-              Connect Gmail
+              Connect Google
             </button>
           ) : (
             <p className="text-center text-[11px] leading-relaxed text-[var(--cora-text-muted)]">
-              Optional: connect Gmail to save email drafts from Act mode once
-              OAuth is configured on the server.
+              Connect Google to save real drafts once OAuth is configured on the
+              server.
             </p>
           )}
         </div>
-
-        <button
-          type="button"
-          onClick={onTryDemo}
-          className="mt-4 w-full text-center text-xs text-[var(--cora-blue)] underline-offset-2 hover:underline"
-        >
-          Try: &ldquo;{DEMO_COMMAND.slice(0, 52)}…&rdquo;
-        </button>
       </motion.div>
     </motion.div>
   );

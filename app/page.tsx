@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, MotionConfig } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActionCard } from "@/components/ActionCard";
 import { AuthStatusBadge } from "@/components/AuthStatus";
@@ -133,7 +133,7 @@ function flowToOrbLabel(
     return null;
   }
   if (sessionPhase === "understanding") return null;
-  if (sessionPhase === "thinking") return "Thinking…";
+  if (sessionPhase === "thinking") return "Working that out…";
   if (sessionPhase === "speaking") return null;
   if (sessionPhase === "ready") return null;
   if (sessionPhase === "fallback") return null;
@@ -141,29 +141,29 @@ function flowToOrbLabel(
     case "assistant_greeting":
       return null;
     case "resolving_contact":
-      return "Finding contact…";
+      return "Finding them…";
     case "confirming_contact":
-      return "Confirm contact";
+      return "Quick check";
     case "asking_for_email":
-      return "Need email";
+      return "I just need one detail";
     case "asking_for_message":
-      return "What to say?";
+      return "I just need one detail";
     case "inferring_tone":
-      return "Setting tone…";
+      return "Working that out…";
     case "generating_email":
-      return "One moment…";
+      return "Working that out…";
     case "creating_draft":
-      return "Saving…";
+      return "Creating your draft…";
     case "awaiting_confirmation":
-      return "Review when ready";
+      return "Ready when you are";
     case "disambiguating":
-      return "Which person?";
+      return "Which one?";
     case "showing_briefing":
       return "Your day";
     case "done":
-      return "Ready for you";
+      return "Draft created";
     case "error":
-      return "Try again";
+      return "Let's try that again";
     case "idle":
       return null;
     default:
@@ -1154,6 +1154,7 @@ export default function Home() {
     !CLARIFY_FLOWS.includes(flow);
 
   return (
+    <MotionConfig reducedMotion="user">
     <main className="cora-gradient-bg relative min-h-[100dvh]">
       <GlassBackground />
 
@@ -1183,7 +1184,7 @@ export default function Home() {
 
       {uiMode === "idle" && setupComplete && !voiceSessionActive && (
         <p className="cora-idle-prompt pointer-events-none fixed left-1/2 top-[44%] z-10 w-[min(300px,calc(100vw-3rem))] -translate-x-1/2 text-center">
-          What&apos;s on your mind?
+          Talk to Cora
         </p>
       )}
 
@@ -1422,5 +1423,6 @@ export default function Home() {
         )}
       </AnimatePresence>
     </main>
+    </MotionConfig>
   );
 }

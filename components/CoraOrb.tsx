@@ -230,6 +230,9 @@ export function CoraOrb({
         aria-label={visualState === "listening" ? "Cora is listening" : "Tap Cora"}
       >
         <span className="cora-orb-shimmer" aria-hidden />
+        {visualState !== "done" && (
+          <span className="cora-orb-aurora" aria-hidden />
+        )}
         <span className="cora-orb-highlight" aria-hidden />
 
         {visualState !== "done" && (

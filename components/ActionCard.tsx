@@ -60,7 +60,18 @@ export function ActionCard({
     >
       <div className="glass-card overflow-hidden rounded-[var(--cora-radius)]">
         <div className="relative px-7 pt-7 pb-5">
-          <p className="cora-label">Ready</p>
+          <div className="flex items-center justify-between">
+            <p className="cora-label">Ready to review</p>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                canCreateGmailDraft
+                  ? "bg-[var(--cora-blue)]/12 text-[var(--cora-blue)]"
+                  : "bg-amber-100/70 text-amber-800/90"
+              }`}
+            >
+              {canCreateGmailDraft ? "Gmail" : "Demo mode"}
+            </span>
+          </div>
           <p
             id="action-card-title"
             className="mt-2 text-[20px] font-semibold leading-tight tracking-[-0.03em] text-[var(--cora-text)]"

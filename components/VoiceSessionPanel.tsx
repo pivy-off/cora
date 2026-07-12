@@ -22,11 +22,11 @@ function phaseLabel(
 ): string | null {
   switch (phase) {
     case "listening":
-      return readyHint ?? "Listening…";
+      return readyHint ?? "I'm listening";
     case "understanding":
-      return "Got it…";
+      return "Got that";
     case "thinking":
-      return "Thinking…";
+      return "Working that out…";
     case "speaking":
       return null;
     case "ready":
