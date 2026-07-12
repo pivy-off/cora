@@ -3,6 +3,7 @@
 import { AnimatePresence, MotionConfig } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActionCard } from "@/components/ActionCard";
+import { CalendarActionCard } from "@/components/CalendarActionCard";
 import { AuthStatusBadge } from "@/components/AuthStatus";
 import { ClarifyCard } from "@/components/ClarifyCard";
 import { ContactDisambiguationCard } from "@/components/ContactDisambiguationCard";
@@ -46,6 +47,7 @@ import {
 import type {
   Contact,
   CoraFlowState,
+  CalendarActionCardData,
   DraftEmailIntent,
   OrbVisualState,
   VoiceSessionPhase,
@@ -67,6 +69,13 @@ import {
   isAwaitingConfirmation,
   applyRecipientCorrectionToCard,
 } from "@/lib/clarifyContinuation";
+import {
+  CALENDAR_CLARIFY_FLOWS,
+  calendarClarifyFlowState,
+  isAwaitingCalendarClarification,
+  isAwaitingCalendarConfirmation,
+} from "@/lib/calendarContinuation";
+import { getUserTimezone } from "@/lib/calendarDateResolution";
 import {
   spoken,
   spokenClarifyQuestion,
@@ -105,7 +114,8 @@ function flowToOrbVisual(
     flow === "resolving_contact" ||
     flow === "inferring_tone" ||
     flow === "generating_email" ||
-    flow === "creating_draft"
+    flow === "creating_draft" ||
+    flow === "creating_calendar_event"
   ) {
     return "thinking";
   }
@@ -113,8 +123,14 @@ function flowToOrbVisual(
     case "confirming_contact":
     case "asking_for_email":
     case "asking_for_message":
+    case "asking_for_calendar_title":
+    case "asking_for_calendar_date":
+    case "asking_for_calendar_time":
+    case "asking_for_calendar_duration":
+    case "asking_for_calendar_attendee":
     case "disambiguating":
     case "awaiting_confirmation":
+    case "awaiting_calendar_confirmation":
     case "showing_briefing":
     case "assistant_greeting":
       return sessionPhase === "greeting" ? "speaking" : "thinking";
@@ -154,7 +170,11 @@ function flowToOrbLabel(
       return "Working that out…";
     case "creating_draft":
       return "Creating your draft…";
+    case "creating_calendar_event":
+      return "Creating your event…";
     case "awaiting_confirmation":
+      return "Ready when you are";
+    case "awaiting_calendar_confirmation":
       return "Ready when you are";
     case "disambiguating":
       return "Which one?";
@@ -188,10 +208,12 @@ type UiMode = "idle" | "briefing" | "action";
 function flowToUiMode(
   flow: CoraFlowState,
   hasActionCard: boolean,
+  hasCalendarCard: boolean,
   hasBriefing: boolean
 ): UiMode {
   if (flow === "showing_briefing" && hasBriefing) return "briefing";
   if (flow === "awaiting_confirmation" && hasActionCard) return "action";
+  if (flow === "awaiting_calendar_confirmation" && hasCalendarCard) return "action";
   return "idle";
 }
 
@@ -204,9 +226,12 @@ export default function Home() {
   const {
     flow,
     actionCard,
+    calendarActionCard,
     dailyBriefing,
     clarifyQuestion,
     clarifyKind,
+    calendarClarifyQuestion,
+    calendarClarifyKind,
     contactCandidates,
     disambiguateQuestion,
     statusMessage,
@@ -474,6 +499,40 @@ export default function Home() {
         return;
       }
 
+      if (result.type === "calendar_clarify") {
+        s.setPendingCalendarIntent(result.intent);
+        s.setCalendarClarifyQuestion(result.question);
+        s.setCalendarClarifyKind(result.clarifyKind);
+        s.setFlow(calendarClarifyFlowState(result.clarifyKind));
+        s.setOrbStatus(null);
+        if (s.voiceSessionActive && s.voiceEnabled) {
+          s.setSessionCoraLine(result.question);
+          s.setLastCoraResponse(result.question);
+          s.appendConversationTurn({ role: "cora", text: result.question });
+          s.setVoiceSessionPhase("speaking");
+          s.setStatusMessage(result.question);
+          setTimeout(() => useCoraStore.getState().setStatusMessage(null), 4000);
+          voiceRef.current?.speak(result.question, () => {
+            setTimeout(() => void beginListeningRef.current?.(), 150);
+          });
+        } else {
+          announce(result.question, true, result.question);
+        }
+        return;
+      }
+
+      if (result.type === "calendar_action_card") {
+        s.setCalendarActionCard(result.card);
+        s.setPendingCalendarIntent(result.intent);
+        s.setFlow("awaiting_calendar_confirmation");
+        announce(
+          "Here's what I have — ready when you are.",
+          true,
+          "Here's the event. Say yes to add it to your calendar, or review it first."
+        );
+        return;
+      }
+
       if (result.type === "email_insight") {
         s.setActiveEmailContext(result.context);
         s.setEmailPickCandidates(null);
@@ -484,6 +543,12 @@ export default function Home() {
       }
 
       if (result.type === "speak") {
+        if (/cancel/i.test(result.message)) {
+          s.setPendingCalendarIntent(null);
+          s.setCalendarActionCard(null);
+          s.setCalendarClarifyQuestion(null);
+          s.setCalendarClarifyKind(null);
+        }
         s.setFlow("idle");
         s.setOrbStatus(null);
         speakSessionResponse(result.message, result.message);
@@ -549,13 +614,17 @@ export default function Home() {
     ) => {
       const s = useCoraStore.getState();
       const isEmailContinuation = Boolean(priorIntent);
+      const isCalendarContinuation = Boolean(
+        useCoraStore.getState().pendingCalendarIntent &&
+          useCoraStore.getState().calendarClarifyKind
+      );
 
       stopMic();
       s.setLastUserUtterance(transcript);
       s.setLiveTranscript(null);
       s.setVoiceSessionPhase("thinking");
 
-      if (!isEmailContinuation) {
+      if (!isEmailContinuation && !isCalendarContinuation) {
         s.clearStaleWorkflowState();
         resetCostDebugSession(transcript);
       }
@@ -736,12 +805,80 @@ export default function Home() {
   const handleClarifyAnswerRef = useRef(handleClarifyAnswer);
   handleClarifyAnswerRef.current = handleClarifyAnswer;
 
+  const handleCalendarClarifyAnswer = useCallback(
+    async (answer: string) => {
+      const s = useCoraStore.getState();
+      const intent = s.pendingCalendarIntent;
+      const kind = s.calendarClarifyKind;
+      if (!intent || !kind) return;
+
+      s.setCalendarClarifyQuestion(null);
+      s.setCalendarClarifyKind(null);
+      s.setVoiceSessionPhase("thinking");
+      s.setOrbStatus("Working that out…");
+
+      try {
+        const result = await runCoraWorkflow({
+          transcript: answer,
+          pendingCalendar: intent,
+          isCalendarContinuation: true,
+          calendarClarifyKind: kind,
+          gmailContacts: s.gmailContacts,
+          gmailConnected: s.gmailConnected,
+          timezone: getUserTimezone(),
+        });
+        applyWorkflowResult(result);
+      } catch (e) {
+        logCoraError(e, "handleCalendarClarifyAnswer");
+        const msg = getErrorMessage(e);
+        activateVoiceFallback(msg, spokenWorkflowError(msg));
+      }
+    },
+    [applyWorkflowResult, activateVoiceFallback]
+  );
+
+  const handleCalendarClarifyAnswerRef = useRef(handleCalendarClarifyAnswer);
+  handleCalendarClarifyAnswerRef.current = handleCalendarClarifyAnswer;
+
   const processTranscriptRef = useRef(processTranscript);
   processTranscriptRef.current = processTranscript;
 
   const handleCreateDraftRef = useRef<
     (edited: { subject: string; body: string }) => void
   >(() => {});
+
+  const handleCreateCalendarEventRef = useRef<
+    (card: CalendarActionCardData) => void
+  >(() => {});
+
+  const handleCalendarConfirmationVoice = useCallback(
+    (text: string) => {
+      const s = useCoraStore.getState();
+      const card = s.calendarActionCard;
+      if (!card) return;
+
+      const yn = parseYesNo(text);
+      if (yn === "yes") {
+        handleCreateCalendarEventRef.current(card);
+        return;
+      }
+      if (yn === "no") {
+        s.resetWorkflow();
+        voiceRef.current?.stt.setTranscript("");
+        return;
+      }
+
+      announce(
+        "Review the event, or say yes to add it to your calendar.",
+        true,
+        "You can review it on screen, or say yes to add it to your calendar."
+      );
+    },
+    [announce]
+  );
+
+  const handleCalendarConfirmationVoiceRef = useRef(handleCalendarConfirmationVoice);
+  handleCalendarConfirmationVoiceRef.current = handleCalendarConfirmationVoice;
 
   // Voice interaction while a draft is on screen: recipient correction or a
   // spoken confirmation. Never sends — only creates a Gmail draft.
@@ -821,6 +958,14 @@ export default function Home() {
       if (st.voiceSessionPhase !== "understanding") return;
       // Route on persisted workflow state, NOT on `flow` (which beginListening
       // overwrites with "listening_for_command" when the mic reopens).
+      if (isAwaitingCalendarClarification(st)) {
+        void handleCalendarClarifyAnswerRef.current(text);
+        return;
+      }
+      if (isAwaitingCalendarConfirmation(st)) {
+        handleCalendarConfirmationVoiceRef.current(text);
+        return;
+      }
       if (isAwaitingClarification(st)) {
         handleClarifyAnswerRef.current(text);
         return;
@@ -1124,6 +1269,73 @@ export default function Home() {
 
   handleCreateDraftRef.current = handleCreateDraft;
 
+  const handleCreateCalendarEvent = async (card: CalendarActionCardData) => {
+    const s = useCoraStore.getState();
+    if (!s.gmailConnected) {
+      announce("Connect Google to create calendar events.", true, "Connect Google first.");
+      return;
+    }
+
+    s.setDraftLoading(true);
+    s.setFlow("creating_calendar_event");
+    s.setOrbStatus("Creating your event…");
+
+    try {
+      const res = await fetch("/api/calendar/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: card.title,
+          start: card.start,
+          end: card.end,
+          timeZone: card.timezone,
+          attendeeEmail: card.attendeeEmail,
+          location: card.location,
+          notes: card.notes,
+        }),
+      });
+      const result = await parseJsonResponse<{
+        error?: string;
+        eventId?: string;
+        requiresAuth?: boolean;
+      }>(res);
+      if (!res.ok) {
+        if (result.requiresAuth) {
+          s.setGmailAuth(false, null, s.gmailConfigured);
+          s.setAuthStatus("disconnected", "Reconnect Google.");
+          announce("Reconnect Google to create events.", true, "Please reconnect Google.");
+          return;
+        }
+        throw new Error(result.error ?? "Could not create the event.");
+      }
+
+      s.setCalendarActionCard(null);
+      s.setPendingCalendarIntent(null);
+      s.setFlow("done");
+      s.setOrbStatus("Added to calendar");
+      if (s.soundsEnabled) playSuccess();
+      announce(
+        "Done — I added it to your calendar.",
+        true,
+        "Done. I added it to your calendar."
+      );
+      doneTimeoutRef.current = setTimeout(() => {
+        useCoraStore.getState().setFlow("idle");
+        useCoraStore.getState().setOrbStatus(null);
+      }, 3200);
+    } catch (err) {
+      logCoraError(err, "handleCreateCalendarEvent");
+      s.setFlow("error");
+      const msg = getErrorMessage(err, "Couldn't create the event.");
+      s.setErrorMessage(msg);
+      announce(msg, true, spokenWorkflowError(msg));
+    } finally {
+      s.setDraftLoading(false);
+    }
+  };
+
+  handleCreateCalendarEventRef.current = handleCreateCalendarEvent;
+
   if (!mounted) {
     return (
       <main className="cora-gradient-bg flex min-h-[100dvh] items-center justify-center">
@@ -1135,23 +1347,31 @@ export default function Home() {
     );
   }
 
-  const uiMode = flowToUiMode(flow, Boolean(actionCard), Boolean(dailyBriefing));
+  const uiMode = flowToUiMode(
+    flow,
+    Boolean(actionCard),
+    Boolean(calendarActionCard),
+    Boolean(dailyBriefing)
+  );
   const orbVisual = flowToOrbVisual(flow, voiceSessionPhase, voice.isSpeaking);
   const orbLabel = flowToOrbLabel(flow, voiceSessionPhase);
   const showVoiceSession =
     voiceSessionActive &&
     uiMode === "idle" &&
-    !CLARIFY_FLOWS.includes(flow);
+    !CLARIFY_FLOWS.includes(flow) &&
+    !CALENDAR_CLARIFY_FLOWS.includes(flow);
   const orbDisabled =
     flow !== "idle" &&
     flow !== "error" &&
     flow !== "done" &&
     flow !== "awaiting_confirmation" &&
+    flow !== "awaiting_calendar_confirmation" &&
     flow !== "showing_briefing" &&
     flow !== "listening_for_command" &&
     voiceSessionPhase !== "ready" &&
     voiceSessionPhase !== "fallback" &&
-    !CLARIFY_FLOWS.includes(flow);
+    !CLARIFY_FLOWS.includes(flow) &&
+    !CALENDAR_CLARIFY_FLOWS.includes(flow);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1333,12 +1553,16 @@ export default function Home() {
 
       <AnimatePresence>
         {showTextFallback &&
-          CLARIFY_FLOWS.includes(flow) && (
+          (CLARIFY_FLOWS.includes(flow) ||
+            CALENDAR_CLARIFY_FLOWS.includes(flow)) && (
           <TextFallback
             message={voiceFallbackMessage}
             onSubmit={(text) => {
               dismissVoiceFallback();
-              if (CLARIFY_FLOWS.includes(useCoraStore.getState().flow)) {
+              const st = useCoraStore.getState();
+              if (CALENDAR_CLARIFY_FLOWS.includes(st.flow)) {
+                void handleCalendarClarifyAnswer(text);
+              } else if (CLARIFY_FLOWS.includes(st.flow)) {
                 handleClarifyAnswer(text);
               } else {
                 void processTranscript(text);
@@ -1370,6 +1594,30 @@ export default function Home() {
             }
             onVoiceHint={() => void startListening()}
             onSubmit={handleClarifyAnswer}
+            onCancel={() => {
+              voice.cancelListening();
+              useCoraStore.getState().resetWorkflow();
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {CALENDAR_CLARIFY_FLOWS.includes(flow) && calendarClarifyQuestion && (
+          <ClarifyCard
+            question={calendarClarifyQuestion}
+            inputMode="text"
+            placeholder={
+              calendarClarifyKind === "time"
+                ? "e.g. 3 PM"
+                : calendarClarifyKind === "duration"
+                  ? "e.g. 30 minutes"
+                  : calendarClarifyKind === "date"
+                    ? "e.g. tomorrow"
+                    : "Your answer…"
+            }
+            onVoiceHint={() => void startListening()}
+            onSubmit={(text) => void handleCalendarClarifyAnswer(text)}
             onCancel={() => {
               voice.cancelListening();
               useCoraStore.getState().resetWorkflow();
@@ -1415,6 +1663,21 @@ export default function Home() {
             gmailConnected={gmailConnected}
             loading={draftLoading}
             onCreateDraft={handleCreateDraft}
+            onCancel={() => {
+              useCoraStore.getState().resetWorkflow();
+              voice.stt.setTranscript("");
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {calendarActionCard && flow === "awaiting_calendar_confirmation" && (
+          <CalendarActionCard
+            card={calendarActionCard}
+            gmailConnected={gmailConnected}
+            loading={draftLoading}
+            onCreateEvent={handleCreateCalendarEvent}
             onCancel={() => {
               useCoraStore.getState().resetWorkflow();
               voice.stt.setTranscript("");

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { DailyBriefingData } from "@/lib/types";
 import { getUpcomingEvents } from "@/services/calendar";
+import { summarizeCalendarForBriefing } from "@/lib/briefingCalendar";
 
 function getTimeGreeting(): string {
   const hour = new Date().getHours();
@@ -47,13 +48,37 @@ async function buildBriefing(userName: string): Promise<DailyBriefingData> {
     }));
 
   const hasCalendarToday = todayEvents.length > 0;
+  const hasLiveCalendar = calendarEvents.length > 0;
+  const calendarSummary = hasLiveCalendar
+    ? summarizeCalendarForBriefing(calendarEvents)
+    : undefined;
+
+  const priorities: string[] = [];
+  if (calendarSummary?.nextEvent) {
+    priorities.push(
+      `Next up: ${calendarSummary.nextEvent.title} at ${calendarSummary.nextEvent.time}`
+    );
+  }
+  if (calendarSummary && calendarSummary.remainingEvents > 0) {
+    priorities.push(
+      `${calendarSummary.remainingEvents} event${calendarSummary.remainingEvents === 1 ? "" : "s"} left today`
+    );
+  }
+  for (const window of calendarSummary?.openWindows ?? []) {
+    priorities.push(`Open: ${window}`);
+  }
+  for (const conflict of calendarSummary?.conflicts ?? []) {
+    priorities.push(`Conflict: ${conflict}`);
+  }
 
   return {
     greeting: `${getTimeGreeting()} ${userName}.`,
     events: hasCalendarToday ? todayEvents : MOCK_EVENTS,
-    priorities: MOCK_PRIORITIES,
+    priorities:
+      priorities.length > 0 ? priorities : MOCK_PRIORITIES,
     deadlines: MOCK_DEADLINES,
-    source: hasCalendarToday ? "calendar" : "mock",
+    source: hasLiveCalendar ? "calendar" : "mock",
+    calendarSummary,
   };
 }
 

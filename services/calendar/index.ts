@@ -16,8 +16,10 @@ export type CreateEventInput = {
   title: string;
   start: string;
   end: string;
+  timeZone?: string;
   attendees?: string[];
   description?: string;
+  location?: string;
 };
 
 /** Get upcoming calendar events (next 7 days) */
@@ -73,8 +75,15 @@ export async function createEvent(
       requestBody: {
         summary: input.title,
         description: input.description,
-        start: { dateTime: input.start },
-        end: { dateTime: input.end },
+        location: input.location,
+        start: {
+          dateTime: input.start,
+          timeZone: input.timeZone ?? "UTC",
+        },
+        end: {
+          dateTime: input.end,
+          timeZone: input.timeZone ?? "UTC",
+        },
         attendees: input.attendees?.map((email) => ({ email })),
       },
     });

@@ -30,6 +30,13 @@ export type CoraFlowState =
   | "awaiting_confirmation"
   | "creating_draft"
   | "showing_briefing"
+  | "asking_for_calendar_title"
+  | "asking_for_calendar_date"
+  | "asking_for_calendar_time"
+  | "asking_for_calendar_duration"
+  | "asking_for_calendar_attendee"
+  | "awaiting_calendar_confirmation"
+  | "creating_calendar_event"
   | "done"
   | "error";
 
@@ -173,12 +180,60 @@ export type DailyBriefingDeadline = {
   due?: string;
 };
 
+export type DailyBriefingCalendarSummary = {
+  nextEvent?: { title: string; time: string };
+  remainingEvents: number;
+  openWindows: string[];
+  conflicts: string[];
+};
+
 export type DailyBriefingData = {
   greeting: string;
   events: DailyBriefingEvent[];
   priorities: string[];
   deadlines?: DailyBriefingDeadline[];
   source: "mock" | "calendar";
+  calendarSummary?: DailyBriefingCalendarSummary;
+};
+
+export type CalendarIntentStatus =
+  | "awaiting_title"
+  | "awaiting_date"
+  | "awaiting_time"
+  | "awaiting_duration"
+  | "awaiting_attendee"
+  | "awaiting_confirmation";
+
+export type PendingCalendarIntent = {
+  type: "calendar_create";
+  status: CalendarIntentStatus;
+  title?: string;
+  start?: string;
+  end?: string;
+  timezone: string;
+  attendeeName?: string;
+  attendeeEmail?: string;
+  location?: string;
+  notes?: string;
+  originalRequest: string;
+};
+
+export type CalendarClarifyKind =
+  | "title"
+  | "date"
+  | "time"
+  | "duration"
+  | "attendee";
+
+export type CalendarActionCardData = {
+  title: string;
+  start: string;
+  end: string;
+  timezone: string;
+  attendeeName?: string;
+  attendeeEmail?: string;
+  location?: string;
+  notes?: string;
 };
 
 export type TrustLevel = "low" | "medium" | "high";
@@ -387,4 +442,15 @@ export type WorkflowResult =
   | { type: "action_card"; card: ActionCardData; intent: DraftEmailIntent }
   | { type: "daily_briefing"; briefing: DailyBriefingData; intent: DraftEmailIntent }
   | { type: "email_insight"; message: string; context: EmailContext }
+  | {
+      type: "calendar_clarify";
+      question: string;
+      intent: PendingCalendarIntent;
+      clarifyKind: CalendarClarifyKind;
+    }
+  | {
+      type: "calendar_action_card";
+      card: CalendarActionCardData;
+      intent: PendingCalendarIntent;
+    }
   | { type: "speak"; message: string };

@@ -3,6 +3,7 @@ import type {
   DailyBriefingData,
   DraftEmailIntent,
   MemoryInteraction,
+  PendingCalendarIntent,
   TopLevelClassification,
   WorkflowResult,
 } from "@/lib/types";
@@ -48,20 +49,30 @@ import {
   logEmailIntentDecision,
 } from "./classifyEmailIntent";
 import { runEmailInsightWorkflow } from "./emailReadFlow";
+import {
+  continueCalendarClarification,
+  runAdaptiveCalendarWorkflow,
+} from "./adaptiveCalendarFlow";
+import { getUserTimezone } from "@/lib/calendarDateResolution";
 
 export type WorkflowInput = {
   transcript: string;
   priorIntent?: DraftEmailIntent;
+  pendingCalendar?: PendingCalendarIntent | null;
   memoryContext?: MemoryInteraction[];
   gmailContacts?: Contact[];
   gmailConnected?: boolean;
   resolvedContact?: Contact;
   /** True when answering an in-progress email clarify step */
   isEmailContinuation?: boolean;
+  /** True when answering an in-progress calendar clarify step */
+  isCalendarContinuation?: boolean;
+  calendarClarifyKind?: string;
   /** Pre-computed classification to avoid duplicate AI calls */
   topLevelClassification?: TopLevelClassification;
   /** @internal Set only by runEmailWorkflow — gates /api/intent */
   emailIntentAllowed?: boolean;
+  timezone?: string;
   onPhase?: (phase: "intent" | "generate") => void;
 };
 
@@ -242,6 +253,23 @@ async function runEmailWorkflow(input: WorkflowInput): Promise<WorkflowResult> {
 export async function runCoraWorkflow(
   input: WorkflowInput
 ): Promise<WorkflowResult> {
+  if (
+    input.pendingCalendar &&
+    input.isCalendarContinuation &&
+    input.calendarClarifyKind
+  ) {
+    const result = continueCalendarClarification(
+      input.transcript,
+      input.pendingCalendar,
+      input.calendarClarifyKind as import("@/lib/types").CalendarClarifyKind,
+      input.gmailContacts,
+      new Date(),
+      input.gmailConnected
+    );
+    logCostDebugSummary("calendar-continuation");
+    return result;
+  }
+
   if (input.priorIntent && input.isEmailContinuation) {
     logRoutingDecision({
       topLevelIntent: "email",
@@ -305,7 +333,12 @@ export async function runCoraWorkflow(
       break;
     }
     case "calendar":
-      result = handleCalendarIntent();
+      result = handleCalendarIntent(input.transcript, {
+        pendingCalendar: input.pendingCalendar,
+        gmailContacts: input.gmailContacts,
+        timezone: input.timezone ?? getUserTimezone(),
+        gmailConnected: input.gmailConnected,
+      });
       break;
     case "conversation":
       result = handleConversationIntent(input.transcript);

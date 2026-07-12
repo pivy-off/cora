@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { getErrorMessage } from "@/lib/coraError";
 import type {
   ActionCardData,
+  CalendarActionCardData,
+  CalendarClarifyKind,
   ClarifyKind,
   Contact,
   CoraFlowState,
@@ -12,6 +14,7 @@ import type {
   ConversationTurn,
   EmailContext,
   GmailMessageSummary,
+  PendingCalendarIntent,
   VoiceSessionPhase,
 } from "@/lib/types";
 
@@ -29,10 +32,14 @@ type CoraState = {
   orbStatus: string | null;
   errorMessage: string | null;
   actionCard: ActionCardData | null;
+  calendarActionCard: CalendarActionCardData | null;
   dailyBriefing: DailyBriefingData | null;
   pendingIntent: DraftEmailIntent | null;
+  pendingCalendarIntent: PendingCalendarIntent | null;
   clarifyQuestion: string | null;
   clarifyKind: ClarifyKind | null;
+  calendarClarifyQuestion: string | null;
+  calendarClarifyKind: CalendarClarifyKind | null;
   contactCandidates: Contact[];
   disambiguateQuestion: string | null;
   pendingContact: Contact | null;
@@ -72,10 +79,14 @@ type CoraState = {
   setStatusMessage: (msg: string | null) => void;
   setErrorMessage: (msg: string | null) => void;
   setActionCard: (card: ActionCardData | null) => void;
+  setCalendarActionCard: (card: CalendarActionCardData | null) => void;
   setDailyBriefing: (briefing: DailyBriefingData | null) => void;
   setPendingIntent: (intent: DraftEmailIntent | null) => void;
+  setPendingCalendarIntent: (intent: PendingCalendarIntent | null) => void;
   setClarifyQuestion: (q: string | null) => void;
   setClarifyKind: (kind: ClarifyKind | null) => void;
+  setCalendarClarifyQuestion: (q: string | null) => void;
+  setCalendarClarifyKind: (kind: CalendarClarifyKind | null) => void;
   setContactCandidates: (candidates: Contact[]) => void;
   setDisambiguateQuestion: (question: string | null) => void;
   setPendingContact: (contact: Contact | null) => void;
@@ -122,10 +133,14 @@ export const useCoraStore = create<CoraState>((set) => ({
   orbStatus: null,
   errorMessage: null,
   actionCard: null,
+  calendarActionCard: null,
   dailyBriefing: null,
   pendingIntent: null,
+  pendingCalendarIntent: null,
   clarifyQuestion: null,
   clarifyKind: null,
+  calendarClarifyQuestion: null,
+  calendarClarifyKind: null,
   contactCandidates: [],
   disambiguateQuestion: null,
   pendingContact: null,
@@ -171,10 +186,16 @@ export const useCoraStore = create<CoraState>((set) => ({
             : getErrorMessage(errorMessage),
     }),
   setActionCard: (actionCard) => set({ actionCard }),
+  setCalendarActionCard: (calendarActionCard) => set({ calendarActionCard }),
   setDailyBriefing: (dailyBriefing) => set({ dailyBriefing }),
   setPendingIntent: (pendingIntent) => set({ pendingIntent }),
+  setPendingCalendarIntent: (pendingCalendarIntent) =>
+    set({ pendingCalendarIntent }),
   setClarifyQuestion: (clarifyQuestion) => set({ clarifyQuestion }),
   setClarifyKind: (clarifyKind) => set({ clarifyKind }),
+  setCalendarClarifyQuestion: (calendarClarifyQuestion) =>
+    set({ calendarClarifyQuestion }),
+  setCalendarClarifyKind: (calendarClarifyKind) => set({ calendarClarifyKind }),
   setContactCandidates: (contactCandidates) => set({ contactCandidates }),
   setDisambiguateQuestion: (disambiguateQuestion) => set({ disambiguateQuestion }),
   setPendingContact: (pendingContact) => set({ pendingContact }),
@@ -229,10 +250,14 @@ export const useCoraStore = create<CoraState>((set) => ({
     set({
       flow: "idle",
       actionCard: null,
+      calendarActionCard: null,
       dailyBriefing: null,
       pendingIntent: null,
+      pendingCalendarIntent: null,
       clarifyQuestion: null,
       clarifyKind: null,
+      calendarClarifyQuestion: null,
+      calendarClarifyKind: null,
       contactCandidates: [],
       disambiguateQuestion: null,
       pendingContact: null,
@@ -278,10 +303,14 @@ export const useCoraStore = create<CoraState>((set) => ({
   clearStaleWorkflowState: () =>
     set({
       actionCard: null,
+      calendarActionCard: null,
       dailyBriefing: null,
       pendingIntent: null,
+      pendingCalendarIntent: null,
       clarifyQuestion: null,
       clarifyKind: null,
+      calendarClarifyQuestion: null,
+      calendarClarifyKind: null,
       contactCandidates: [],
       disambiguateQuestion: null,
       pendingContact: null,

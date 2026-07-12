@@ -7,7 +7,9 @@ import {
   respondToHowAreYou,
   respondToUnknownConversational,
 } from "@/lib/conversationalResponses";
-import type { WorkflowResult } from "@/lib/types";
+import type { WorkflowResult, PendingCalendarIntent, Contact } from "@/lib/types";
+import { getUserTimezone } from "@/lib/calendarDateResolution";
+import { runAdaptiveCalendarWorkflow } from "./adaptiveCalendarFlow";
 
 export function handleConversationIntent(transcript: string): WorkflowResult {
   const lower = transcript.toLowerCase();
@@ -86,12 +88,29 @@ export function handleMemoryTeachingIntent(transcript: string): WorkflowResult {
   };
 }
 
-export function handleCalendarIntent(): WorkflowResult {
-  return {
-    type: "speak",
-    message:
-      "Calendar's not wired up yet — but I can help you think through the timing.",
-  };
+export function handleCalendarIntent(
+  transcript: string,
+  input: {
+    pendingCalendar?: PendingCalendarIntent | null;
+    gmailContacts?: Contact[];
+    timezone?: string;
+    gmailConnected?: boolean;
+  }
+): WorkflowResult {
+  if (!input.gmailConnected) {
+    return {
+      type: "speak",
+      message: "Connect Google to schedule calendar events.",
+    };
+  }
+
+  return runAdaptiveCalendarWorkflow({
+    transcript,
+    pendingCalendar: input.pendingCalendar,
+    gmailContacts: input.gmailContacts,
+    timezone: input.timezone ?? getUserTimezone(),
+    gmailConnected: input.gmailConnected,
+  });
 }
 
 export function handleUnknownIntent(): WorkflowResult {
