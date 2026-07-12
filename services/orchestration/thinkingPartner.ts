@@ -6,9 +6,9 @@ import {
   tryCaptureMemoryFromUtterance,
 } from "@/lib/memory";
 import {
-  respondToCasualGreeting,
   respondToDecisionHelp,
   respondToDistress,
+  respondToHowAreYou,
   respondToOverwhelmed,
   respondToVentOrTalk,
 } from "@/lib/conversationalResponses";
@@ -108,7 +108,7 @@ export async function handleThinkingPartnerIntent(
   }
 
   if (/\bhow are you\b/.test(lower)) {
-    return { type: "speak", message: respondToCasualGreeting() };
+    return { type: "speak", message: respondToHowAreYou() };
   }
 
   return { type: "speak", message: respondToDistress() };

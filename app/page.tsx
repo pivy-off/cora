@@ -70,7 +70,15 @@ import {
   spokenWorkflowError,
 } from "@/lib/spokenCopy";
 import { classifyTopLevelIntent } from "@/services/orchestration/classifyTopLevelIntent";
-import { respondToCasualGreeting } from "@/lib/conversationalResponses";
+import {
+  classifyEmailIntent,
+  isDraftEmailIntent,
+} from "@/services/orchestration/classifyEmailIntent";
+import {
+  pickReadyHint,
+  respondToMissedThat,
+  respondToOpeningGreeting,
+} from "@/lib/conversationalResponses";
 import {
   continueEmailWithContact,
   runCoraWorkflow,
@@ -86,6 +94,7 @@ function flowToOrbVisual(
   if (isSpeaking || sessionPhase === "speaking") return "speaking";
   if (sessionPhase === "listening" || flow === "listening_for_command") return "listening";
   if (
+    sessionPhase === "understanding" ||
     sessionPhase === "thinking" ||
     flow === "resolving_contact" ||
     flow === "inferring_tone" ||
@@ -115,8 +124,9 @@ function flowToOrbLabel(
   sessionPhase: VoiceSessionPhase
 ): string | null {
   if (sessionPhase === "listening" || flow === "listening_for_command") {
-    return "I'm listening…";
+    return null;
   }
+  if (sessionPhase === "understanding") return null;
   if (sessionPhase === "thinking") return "Thinking…";
   if (sessionPhase === "speaking") return null;
   if (sessionPhase === "ready") return null;
@@ -199,7 +209,9 @@ export default function Home() {
     voiceFallbackMessage,
     voiceSessionPhase,
     voiceSessionActive,
-    conversationTurns,
+    sessionCoraLine,
+    sessionContextLine,
+    readyHint,
     liveTranscript,
     draftLoading,
   } = useCoraWorkflowState();
@@ -344,7 +356,14 @@ export default function Home() {
   const speakSessionResponse = useCallback(
     (displayMsg: string, speakMsg?: string) => {
       const s = useCoraStore.getState();
+      s.setSessionCoraLine(displayMsg);
+      s.setLastCoraResponse(displayMsg);
       s.appendConversationTurn({ role: "cora", text: displayMsg });
+      const heard = s.liveTranscript?.trim() || s.lastUserUtterance;
+      if (heard) {
+        s.setSessionContextLine(heard);
+      }
+      s.setLiveTranscript(null);
       s.setVoiceSessionPhase("speaking");
       s.setStatusMessage(displayMsg);
       setTimeout(() => useCoraStore.getState().setStatusMessage(null), 4000);
@@ -353,15 +372,18 @@ export default function Home() {
         const st = useCoraStore.getState();
         if (!st.voiceSessionActive || !st.voiceEnabled) {
           st.setVoiceSessionPhase("ready");
+          st.setReadyHint(pickReadyHint());
           return;
         }
-        void beginListeningRef.current?.();
+        st.setReadyHint(pickReadyHint());
+        setTimeout(() => void beginListeningRef.current?.(), 150);
       };
 
       if (s.voiceEnabled) {
         voiceRef.current?.speak(speakMsg ?? displayMsg, resumeListening);
       } else {
         s.setVoiceSessionPhase("ready");
+        s.setReadyHint(pickReadyHint());
       }
     },
     []
@@ -434,6 +456,15 @@ export default function Home() {
         return;
       }
 
+      if (result.type === "email_insight") {
+        s.setActiveEmailContext(result.context);
+        s.setEmailPickCandidates(null);
+        s.setFlow("idle");
+        s.setOrbStatus(null);
+        speakSessionResponse(result.message, result.message);
+        return;
+      }
+
       if (result.type === "speak") {
         s.setFlow("idle");
         s.setOrbStatus(null);
@@ -452,12 +483,19 @@ export default function Home() {
           ? await classifyTopLevelIntent(input.transcript)
           : undefined;
 
-      const isEmailPath =
+      const emailSubIntent =
+        classification?.intent === "email"
+          ? classifyEmailIntent(input.transcript)
+          : null;
+
+      const isDraftEmailPath =
         input.isEmailContinuation ||
         Boolean(input.priorIntent && input.resolvedContact) ||
-        classification?.intent === "email";
+        (classification?.intent === "email" &&
+          emailSubIntent !== null &&
+          isDraftEmailIntent(emailSubIntent));
 
-      if (isEmailPath) {
+      if (isDraftEmailPath) {
         s.setFlow("resolving_contact");
       }
       s.setVoiceSessionPhase("thinking");
@@ -653,21 +691,29 @@ export default function Home() {
     const s = useCoraStore.getState();
     if (
       s.voiceSessionPhase === "speaking" ||
-      s.voiceSessionPhase === "thinking"
+      s.voiceSessionPhase === "thinking" ||
+      s.voiceSessionPhase === "understanding"
     ) {
       return;
     }
     stopMic();
-    s.appendConversationTurn({ role: "user", text });
+    s.setLastUserUtterance(text);
     s.setLiveTranscript(text);
-    if (CLARIFY_FLOWS.includes(s.flow)) {
-      handleClarifyAnswerRef.current(text);
-      return;
-    }
-    void processTranscriptRef.current(text).catch((err) => {
-      logCoraError(err, "onTranscript");
-      activateVoiceFallback(getErrorMessage(err), spokenWorkflowError(getErrorMessage(err)));
-    });
+    s.setVoiceSessionPhase("understanding");
+    s.appendConversationTurn({ role: "user", text });
+
+    window.setTimeout(() => {
+      const st = useCoraStore.getState();
+      if (st.voiceSessionPhase !== "understanding") return;
+      if (CLARIFY_FLOWS.includes(st.flow)) {
+        handleClarifyAnswerRef.current(text);
+        return;
+      }
+      void processTranscriptRef.current(text).catch((err) => {
+        logCoraError(err, "onTranscript");
+        activateVoiceFallback(getErrorMessage(err), spokenWorkflowError(getErrorMessage(err)));
+      });
+    }, 200);
   }, [stopMic, activateVoiceFallback]);
 
   const voice = useCoraVoice({
@@ -690,39 +736,63 @@ export default function Home() {
 
   useEffect(() => {
     if (flow !== "listening_for_command") return;
-    if (!voice.isListening && voice.stt.transcript) {
-      routeTranscript(voice.stt.transcript);
-      return;
-    }
-    if (!voice.isListening && !voice.stt.transcript && voice.stt.error) {
-      const msg = voice.stt.error.trim();
-      if (!msg || useCoraStore.getState().voiceSessionPhase === "fallback") return;
-      activateVoiceFallback(msg, spoken.didntCatch);
-    }
+    if (voice.isListening) return;
+    if (voice.stt.transcript) return;
+    if (!voice.stt.error) return;
+    const msg = voice.stt.error.trim();
+    if (!msg || useCoraStore.getState().voiceSessionPhase === "fallback") return;
+    activateVoiceFallback(msg, spoken.didntCatch);
   }, [
     flow,
     voice.isListening,
     voice.stt.transcript,
     voice.stt.error,
-    routeTranscript,
     activateVoiceFallback,
   ]);
 
+  const handleMissedListening = useCallback(() => {
+    const st = useCoraStore.getState();
+    if (!st.voiceSessionActive) {
+      activateVoiceFallback(VOICE_FALLBACK_MESSAGE, spoken.didntCatch);
+      return;
+    }
+    const msg = respondToMissedThat();
+    st.setVoiceFallbackMessage(msg);
+    st.setVoiceSessionPhase("fallback");
+    st.setShowTextFallback(false);
+    if (st.voiceEnabled) {
+      voiceRef.current?.speak(msg, () => {
+        setTimeout(() => void beginListeningRef.current?.(), 150);
+      });
+    } else {
+      setTimeout(() => void beginListeningRef.current?.(), 150);
+    }
+  }, [activateVoiceFallback]);
+
   const beginListening = useCallback(async () => {
-    if (voice.isSpeaking || voice.tts.speaking) return;
+    if (voice.isSpeaking || voice.tts.speaking) {
+      setTimeout(() => void beginListeningRef.current?.(), 150);
+      return;
+    }
 
     const s = useCoraStore.getState();
     s.setErrorMessage(null);
+    s.setVoiceFallbackMessage(null);
     s.setVoiceSessionPhase("listening");
+    s.setReadyHint(pickReadyHint());
     s.setLiveTranscript("");
     voice.stt.setTranscript("");
     voice.stt.setInterimTranscript("");
     s.setFlow("listening_for_command");
-    s.setOrbStatus("Listening");
+    s.setOrbStatus(null);
     if (s.soundsEnabled) playListenStart();
 
     const result = await voice.startListening();
     if (!result.ok) {
+      if (result.reason === "blocked") {
+        setTimeout(() => void beginListeningRef.current?.(), 200);
+        return;
+      }
       activateVoiceFallback(
         result.error ?? VOICE_FALLBACK_MESSAGE,
         spoken.didntCatch
@@ -730,29 +800,24 @@ export default function Home() {
     } else {
       if (listenSilenceRef.current) clearTimeout(listenSilenceRef.current);
       listenSilenceRef.current = setTimeout(() => {
-        if (
-          useCoraStore.getState().flow === "listening_for_command" &&
-          !voice.stt.transcript
-        ) {
-          voice.stopListening();
-          const st = useCoraStore.getState();
-          st.setFlow("idle");
-          st.setOrbStatus(null);
-          if (st.voiceSessionActive) {
-            st.setVoiceSessionPhase("ready");
-          } else {
-            activateVoiceFallback(VOICE_FALLBACK_MESSAGE, spoken.didntCatch);
-          }
-        }
+        const st = useCoraStore.getState();
+        if (st.voiceSessionPhase !== "listening") return;
+        const currentTranscript = voiceRef.current?.stt.transcript?.trim();
+        if (currentTranscript) return;
+        voiceRef.current?.stopListening();
+        handleMissedListening();
       }, 12000);
     }
-  }, [voice, activateVoiceFallback]);
+  }, [voice, activateVoiceFallback, handleMissedListening]);
 
   beginListeningRef.current = beginListening;
 
   const startListening = useCallback(async () => {
     const s = useCoraStore.getState();
-    if (voice.isSpeaking || voice.tts.speaking) return;
+    if (voice.isSpeaking || voice.tts.speaking) {
+      setTimeout(() => void startListening(), 150);
+      return;
+    }
 
     if (s.flow === "showing_briefing") {
       s.resetWorkflow();
@@ -762,24 +827,27 @@ export default function Home() {
       return;
     }
 
-    if (s.voiceSessionActive) {
+    if (s.voiceSessionActive && s.sessionGreeted) {
       void beginListening();
       return;
     }
 
-    s.setVoiceSessionActive(true);
     s.resetWorkflow();
+    s.setVoiceSessionActive(true);
+    s.setSessionGreeted(true);
     s.setErrorMessage(null);
     s.setVoiceSessionPhase("greeting");
     s.setFlow("assistant_greeting");
     s.setOrbStatus(null);
 
-    const greeting = respondToCasualGreeting();
+    const greeting = respondToOpeningGreeting();
+    s.setSessionCoraLine(greeting);
+    s.setLastCoraResponse(greeting);
     s.appendConversationTurn({ role: "cora", text: greeting });
 
     if (s.voiceEnabled) {
       voice.speak(greeting, () => {
-        void beginListening();
+        setTimeout(() => void beginListening(), 150);
       });
     } else {
       void beginListening();
@@ -1120,14 +1188,15 @@ export default function Home() {
           <VoiceSessionPanel
             phase={voiceSessionPhase}
             liveTranscript={liveTranscript}
-            conversationTurns={conversationTurns}
+            sessionCoraLine={sessionCoraLine}
+            sessionContextLine={sessionContextLine}
+            readyHint={readyHint}
             fallbackMessage={voiceFallbackMessage}
             onSubmitText={(text) => {
               dismissVoiceFallback();
               const s = useCoraStore.getState();
               if (!s.voiceSessionActive) s.setVoiceSessionActive(true);
-              s.appendConversationTurn({ role: "user", text });
-              void processTranscript(text);
+              routeTranscript(text);
             }}
             onTryAgain={() => {
               dismissVoiceFallback();

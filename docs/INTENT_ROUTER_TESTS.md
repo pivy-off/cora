@@ -95,17 +95,34 @@ Without API key, slang cases fall back to regex where patterns exist (e.g. "i go
 
 ---
 
-## Email
+## Email — read & summarize (no draft)
+
+| Input | Email sub-intent | Expected behavior |
+|-------|------------------|-------------------|
+| "Check the email" | `email_read` | Read inbox → summarize → recommend action — **no draft** |
+| "What did MLT send?" | `email_read` | Fetch from sender → summarize — **no draft** |
+| "Summarize that email" | `email_summarize` | Summarize last read context — **no draft** |
+| "What is this email about?" | `email_summarize` | Summary only — **no draft** |
+
+## Email — compose & reply (draft mode)
+
+| Input | Email sub-intent | Expected behavior |
+|-------|-----------------|-------------------|
+| "Email Sabrina" | `email_compose` | Email workflow + contact resolution |
+| "Reply to Rachel" | `email_reply` | Reply draft workflow |
+| "Send Rachel a note" | `email_compose` | Email workflow |
+| "Follow up with Dr. Lee" | `email_compose` | Email workflow |
+
+---
+
+## Email (legacy table)
 
 | Input | Expected intent | Expected behavior |
 |-------|-----------------|-------------------|
-| "Email Sabrina" | `email` | Email workflow + contact resolution |
-| "Send Rachel a note" | `email` | Email workflow |
 | "Reach out to Dr. Lee" | `email` | Email workflow |
 | "Write Rachel a note" | `email` | Email workflow |
 | "Compose a message to Dr. Lee" | `email` | Email workflow |
 | "Draft a note for Sabrina" | `email` | Email workflow |
-| "Follow up with Dr. Lee" | `email` | Email workflow |
 
 ---
 

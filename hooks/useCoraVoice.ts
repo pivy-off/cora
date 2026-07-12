@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useSpeechRecognition } from "./useSpeechRecognition";
 import { useSpeechSynthesis } from "./useSpeechSynthesis";
 
@@ -60,11 +60,18 @@ export function useCoraVoice({
   );
 
   const startListening = useCallback(async () => {
-    if (tts.speaking || listeningLockedRef.current) {
+    if (tts.speaking) {
       return {
         ok: false as const,
         reason: "blocked" as const,
         error: "Cora is busy",
+      };
+    }
+    if (listeningLockedRef.current) {
+      return {
+        ok: false as const,
+        reason: "blocked" as const,
+        error: "Already listening",
       };
     }
 
@@ -105,6 +112,11 @@ export function useCoraVoice({
       onTranscript(stt.transcript);
     }
   }, [stt.transcript, onTranscript]);
+
+  useEffect(() => {
+    if (stt.listening) return;
+    handleListeningEnd();
+  }, [stt.listening, handleListeningEnd]);
 
   return {
     stt,

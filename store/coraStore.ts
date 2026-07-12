@@ -10,6 +10,8 @@ import type {
   DockEdge,
   OrbPosition,
   ConversationTurn,
+  EmailContext,
+  GmailMessageSummary,
   VoiceSessionPhase,
 } from "@/lib/types";
 
@@ -47,6 +49,12 @@ type CoraState = {
   lastUserUtterance: string | null;
   lastCoraResponse: string | null;
   liveTranscript: string | null;
+  sessionCoraLine: string | null;
+  sessionContextLine: string | null;
+  readyHint: string | null;
+  sessionGreeted: boolean;
+  activeEmailContext: EmailContext | null;
+  emailPickCandidates: GmailMessageSummary[] | null;
   voiceSessionActive: boolean;
   conversationTurns: ConversationTurn[];
   draftLoading: boolean;
@@ -86,6 +94,12 @@ type CoraState = {
   setLastUserUtterance: (text: string | null) => void;
   setLastCoraResponse: (text: string | null) => void;
   setLiveTranscript: (text: string | null) => void;
+  setSessionCoraLine: (text: string | null) => void;
+  setSessionContextLine: (text: string | null) => void;
+  setReadyHint: (text: string | null) => void;
+  setSessionGreeted: (greeted: boolean) => void;
+  setActiveEmailContext: (context: EmailContext | null) => void;
+  setEmailPickCandidates: (candidates: GmailMessageSummary[] | null) => void;
   setVoiceSessionActive: (active: boolean) => void;
   appendConversationTurn: (turn: ConversationTurn) => void;
   setDraftLoading: (loading: boolean) => void;
@@ -128,6 +142,12 @@ export const useCoraStore = create<CoraState>((set) => ({
   lastUserUtterance: null,
   lastCoraResponse: null,
   liveTranscript: null,
+  sessionCoraLine: null,
+  sessionContextLine: null,
+  readyHint: null,
+  sessionGreeted: false,
+  activeEmailContext: null,
+  emailPickCandidates: null,
   voiceSessionActive: false,
   conversationTurns: [],
   draftLoading: false,
@@ -183,6 +203,12 @@ export const useCoraStore = create<CoraState>((set) => ({
   setLastUserUtterance: (lastUserUtterance) => set({ lastUserUtterance }),
   setLastCoraResponse: (lastCoraResponse) => set({ lastCoraResponse }),
   setLiveTranscript: (liveTranscript) => set({ liveTranscript }),
+  setSessionCoraLine: (sessionCoraLine) => set({ sessionCoraLine }),
+  setSessionContextLine: (sessionContextLine) => set({ sessionContextLine }),
+  setReadyHint: (readyHint) => set({ readyHint }),
+  setSessionGreeted: (sessionGreeted) => set({ sessionGreeted }),
+  setActiveEmailContext: (activeEmailContext) => set({ activeEmailContext }),
+  setEmailPickCandidates: (emailPickCandidates) => set({ emailPickCandidates }),
   setVoiceSessionActive: (voiceSessionActive) => set({ voiceSessionActive }),
   appendConversationTurn: (turn) =>
     set((s) => ({
@@ -218,6 +244,12 @@ export const useCoraStore = create<CoraState>((set) => ({
       lastUserUtterance: null,
       lastCoraResponse: null,
       liveTranscript: null,
+      sessionCoraLine: null,
+      sessionContextLine: null,
+      readyHint: null,
+      sessionGreeted: false,
+      activeEmailContext: null,
+      emailPickCandidates: null,
       voiceSessionActive: false,
       conversationTurns: [],
       draftLoading: false,
@@ -230,6 +262,12 @@ export const useCoraStore = create<CoraState>((set) => ({
       lastUserUtterance: null,
       lastCoraResponse: null,
       liveTranscript: null,
+      sessionCoraLine: null,
+      sessionContextLine: null,
+      readyHint: null,
+      sessionGreeted: false,
+      activeEmailContext: null,
+      emailPickCandidates: null,
       conversationTurns: [],
       showTextFallback: false,
       voiceFallbackMessage: null,

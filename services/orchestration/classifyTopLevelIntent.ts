@@ -9,9 +9,8 @@ import {
   setTopLevelRouting,
 } from "@/lib/costDebug";
 import { isOpenAIQuotaOrRateLimitStatus } from "@/lib/openaiQuota";
-import {
-  AI_CONFIDENCE_THRESHOLD,
-} from "./classifyTopLevelIntentAI";
+import { isEmailTopLevelUtterance } from "./classifyEmailIntent";
+import { AI_CONFIDENCE_THRESHOLD } from "./classifyTopLevelIntentAI";
 
 function normalize(text: string): string {
   return text.trim().replace(/\s+/g, " ");
@@ -111,23 +110,6 @@ const CONVERSATION_PATTERNS = [
   /\bwhat'?s up\b/i,
   /\bhow are you\b/i,
   /\bwhat can you do\b/i,
-];
-
-const EMAIL_PATTERNS = [
-  /\b(?:email|e-mail)\s+[A-Za-z]/i,
-  /\bdraft\s+(?:an\s+)?email\s+(?:to\s+)?[A-Za-z]/i,
-  /\bsend\s+(?:a\s+)?(?:draft|email)\s+to\b/i,
-  /\bsend\s+[A-Za-z][A-Za-z\s.'-]*\s+a\s+note\b/i,
-  /\bwrite\s+(?:an\s+)?email\s+to\b/i,
-  /\bwrite\s+[A-Za-z][A-Za-z\s.'-]*\s+a\s+note\b/i,
-  /\bcompose\s+(?:a\s+)?message\s+to\s+[A-Za-z]/i,
-  /\bdraft\s+a\s+note\s+for\s+[A-Za-z]/i,
-  /\breach\s+out\s+to\s+[A-Za-z]/i,
-  /\bhit\s+up\s+[A-Za-z]/i,
-  /\bfollow\s*up\s+with\b/i,
-  /\breply\s+to\b/i,
-  /\bmessage\s+[A-Za-z]/i,
-  /\btell\s+[A-Za-z]+\s+(?:that|about)\b/i,
 ];
 
 const THINKING_SLANG_PATTERNS = [
@@ -233,7 +215,7 @@ export function classifyTopLevelIntentRegex(
     intent = "calendar";
   } else if (matchesAny(text, CONVERSATION_PATTERNS)) {
     intent = "conversation";
-  } else if (matchesAny(text, EMAIL_PATTERNS)) {
+  } else if (isEmailTopLevelUtterance(text)) {
     intent = "email";
   }
 

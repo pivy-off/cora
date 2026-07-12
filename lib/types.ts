@@ -5,6 +5,7 @@ export type VoiceSessionPhase =
   | "idle"
   | "greeting"
   | "listening"
+  | "understanding"
   | "thinking"
   | "speaking"
   | "ready"
@@ -50,6 +51,37 @@ export type TopLevelIntent =
   | "memory_teaching"
   | "thinking_partner"
   | "unknown";
+
+/**
+ * Email sub-intents — classified after top-level `email`.
+ * READ and SUMMARIZE never enter draft mode.
+ */
+export type EmailIntent =
+  | "email_read"
+  | "email_summarize"
+  | "email_reply"
+  | "email_compose";
+
+export type EmailContext = {
+  messageId: string;
+  threadId?: string;
+  from: string;
+  fromName: string;
+  subject: string;
+  summary: string;
+  snippet?: string;
+};
+
+export type GmailMessageSummary = {
+  id: string;
+  threadId?: string;
+  from: string;
+  fromName: string;
+  subject: string;
+  snippet: string;
+  body: string;
+  date: string;
+};
 
 export type TopLevelClassification = {
   intent: TopLevelIntent;
@@ -354,4 +386,5 @@ export type WorkflowResult =
   | { type: "error"; message: string }
   | { type: "action_card"; card: ActionCardData; intent: DraftEmailIntent }
   | { type: "daily_briefing"; briefing: DailyBriefingData; intent: DraftEmailIntent }
+  | { type: "email_insight"; message: string; context: EmailContext }
   | { type: "speak"; message: string };

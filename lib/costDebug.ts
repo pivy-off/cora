@@ -1,4 +1,4 @@
-import type { TopLevelIntent } from "@/lib/types";
+import type { TopLevelIntent, EmailIntent } from "@/lib/types";
 
 export type CostDebugSnapshot = {
   transcript: string;
@@ -67,6 +67,7 @@ export function logRoutingDecision(payload: {
   confidence?: number;
   willCallEmailIntentApi: boolean;
   fallbackUsed?: boolean;
+  emailSubIntent?: EmailIntent;
 }): void {
   setTopLevelRouting(payload.topLevelIntent, {
     source: payload.source,
@@ -78,6 +79,7 @@ export function logRoutingDecision(payload: {
   if (process.env.NODE_ENV !== "development") return;
   console.debug("[cora-cost] routing", {
     topLevelIntent: payload.topLevelIntent,
+    emailSubIntent: payload.emailSubIntent,
     source: payload.source,
     confidence: payload.confidence,
     willCallEmailIntentApi: payload.willCallEmailIntentApi,

@@ -4,6 +4,41 @@ function pick<T>(items: T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
+let lastReadyHintIndex = -1;
+
+/** First greeting only — once per session */
+export function respondToOpeningGreeting(): string {
+  return pick([
+    "Hi. What's going on?",
+    "I'm here. What's on your mind?",
+    "Hey. Talk to me.",
+  ]);
+}
+
+/** After the user asks how Cora is doing — not another greeting */
+export function respondToHowAreYou(): string {
+  return pick([
+    "I'm good. More importantly, what's going on with you?",
+    "I'm here with you. What's on your mind?",
+    "Doing alright. What about you — what's going on?",
+  ]);
+}
+
+/** Varied ready/listening hints — avoid repeating the same line every turn */
+export function pickReadyHint(): string {
+  const hints = ["I'm listening.", "Go ahead.", "I'm with you.", "Your turn."];
+  let idx: number;
+  do {
+    idx = Math.floor(Math.random() * hints.length);
+  } while (idx === lastReadyHintIndex && hints.length > 1);
+  lastReadyHintIndex = idx;
+  return hints[idx]!;
+}
+
+export function respondToMissedThat(): string {
+  return "I missed that. Try again or type it below.";
+}
+
 export function respondToGoodNews(): string {
   return pick([
     "Good to hear. What's been going on?",
@@ -15,9 +50,9 @@ export function respondToGoodNews(): string {
 
 export function respondToDistress(): string {
   return pick([
+    "Yeah. What's hitting hardest right now?",
     "Rough day?",
     "That sounds like a lot. What happened?",
-    "I'm listening — what's going on?",
     "Tell me what's weighing on you.",
     "Yeah… talk me through it.",
   ]);
@@ -50,11 +85,12 @@ export function respondToDecisionHelp(): string {
   ]);
 }
 
+/** Mid-session casual check-in — not the opening greeting */
 export function respondToCasualGreeting(): string {
   return pick([
-    "Hey. What's up?",
-    "Hi. What's going on?",
-    "Hey — what's on your mind?",
+    "What's going on?",
+    "Talk to me.",
+    "I'm here — what's up?",
   ]);
 }
 

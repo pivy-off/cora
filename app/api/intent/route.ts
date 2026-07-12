@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { extractIntent, mockExtractIntent } from "@/services/ai/intent";
 import { isOpenAIQuotaOrRateLimitError } from "@/lib/openaiQuota";
+import {
+  classifyEmailIntent,
+  isDraftEmailIntent,
+  isReadStyleEmailUtterance,
+} from "@/services/orchestration/classifyEmailIntent";
 import type { TopLevelIntent } from "@/lib/types";
 
 export async function POST(request: Request) {
@@ -27,6 +32,18 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Transcript is required" },
         { status: 400 }
+      );
+    }
+
+    const emailSubIntent = classifyEmailIntent(transcript);
+    if (!isDraftEmailIntent(emailSubIntent) || isReadStyleEmailUtterance(transcript)) {
+      console.error("[api/intent] blocked — read/summarize must not draft", {
+        transcript,
+        emailSubIntent,
+      });
+      return NextResponse.json(
+        { error: "Intent API is only for compose/reply email workflows" },
+        { status: 403 }
       );
     }
 

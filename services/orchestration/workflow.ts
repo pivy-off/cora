@@ -41,6 +41,13 @@ import {
   handleUnknownIntent,
 } from "./intentHandlers";
 import { handleThinkingPartnerIntent } from "./thinkingPartner";
+import {
+  classifyEmailIntent,
+  isDraftEmailIntent,
+  isReadStyleEmailUtterance,
+  logEmailIntentDecision,
+} from "./classifyEmailIntent";
+import { runEmailInsightWorkflow } from "./emailReadFlow";
 
 export type WorkflowInput = {
   transcript: string;
@@ -83,6 +90,13 @@ export async function runIntentPhase(
       });
     }
     throw new Error(`Email intent API blocked: topLevelIntent is "${topLevel}"`);
+  }
+
+  const emailSubIntent = classifyEmailIntent(input.transcript);
+  if (!isDraftEmailIntent(emailSubIntent) || isReadStyleEmailUtterance(input.transcript)) {
+    throw new Error(
+      `Email intent API blocked: sub-intent is "${emailSubIntent}" (read/summarize must not draft)`
+    );
   }
 
   input.onPhase?.("intent");
@@ -207,6 +221,13 @@ async function runDailyBriefingPhase(userName: string): Promise<WorkflowResult> 
 }
 
 async function runEmailWorkflow(input: WorkflowInput): Promise<WorkflowResult> {
+  const emailSubIntent = classifyEmailIntent(input.transcript);
+  logEmailIntentDecision(input.transcript, emailSubIntent);
+
+  if (!isDraftEmailIntent(emailSubIntent)) {
+    return runEmailInsightWorkflow(input, emailSubIntent);
+  }
+
   const { intent } = await runIntentPhase({
     ...input,
     emailIntentAllowed: true,
@@ -252,7 +273,10 @@ export async function runCoraWorkflow(
   }
 
   const topLevel = classification.intent;
-  const willCallEmailIntentApi = topLevel === "email";
+  const emailSubIntent =
+    topLevel === "email" ? classifyEmailIntent(input.transcript) : null;
+  const willCallEmailIntentApi =
+    topLevel === "email" && emailSubIntent !== null && isDraftEmailIntent(emailSubIntent);
 
   logRoutingDecision({
     topLevelIntent: topLevel,
@@ -260,6 +284,7 @@ export async function runCoraWorkflow(
     confidence: classification.confidence,
     willCallEmailIntentApi,
     fallbackUsed: classification.fallbackUsed,
+    emailSubIntent: emailSubIntent ?? undefined,
   });
 
   let result: WorkflowResult;
@@ -285,9 +310,16 @@ export async function runCoraWorkflow(
     case "conversation":
       result = handleConversationIntent(input.transcript);
       break;
-    case "email":
-      result = await runEmailWorkflow(input);
+    case "email": {
+      const emailIntent = classifyEmailIntent(input.transcript);
+      logEmailIntentDecision(input.transcript, emailIntent);
+      if (emailIntent === "email_read" || emailIntent === "email_summarize") {
+        result = await runEmailInsightWorkflow(input, emailIntent);
+      } else {
+        result = await runEmailWorkflow(input);
+      }
       break;
+    }
     case "unknown":
     default:
       result = handleUnknownIntent();

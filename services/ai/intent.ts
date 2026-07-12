@@ -1,5 +1,10 @@
 import type { DraftEmailIntent, WorkflowAction } from "@/lib/types";
 import { isOpenAIQuotaOrRateLimitStatus } from "@/lib/openaiQuota";
+import {
+  isDraftEmailIntent,
+  isReadStyleEmailUtterance,
+  classifyEmailIntent,
+} from "@/services/orchestration/classifyEmailIntent";
 
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 
@@ -8,6 +13,13 @@ function hasOpenAIKey(): boolean {
 }
 
 export async function extractIntent(transcript: string): Promise<DraftEmailIntent> {
+  const emailSubIntent = classifyEmailIntent(transcript);
+  if (!isDraftEmailIntent(emailSubIntent) || isReadStyleEmailUtterance(transcript)) {
+    throw new Error(
+      `extractIntent blocked for read/summarize utterance: ${emailSubIntent}`
+    );
+  }
+
   if (hasOpenAIKey()) {
     try {
       return await extractIntentWithOpenAI(transcript);
@@ -21,7 +33,8 @@ export async function extractIntent(transcript: string): Promise<DraftEmailInten
 async function extractIntentWithOpenAI(
   transcript: string
 ): Promise<DraftEmailIntent> {
-  const system = `You extract email workflow sub-intent from voice commands. The user has already been routed to the email workflow.
+  const system = `You extract email workflow sub-intent for COMPOSE and REPLY only.
+The user wants to draft or send — not read or summarize.
 Respond ONLY with valid JSON.
 Schema:
 {
@@ -89,6 +102,13 @@ function normalizeIntent(parsed: Partial<DraftEmailIntent>): DraftEmailIntent {
 }
 
 export function mockExtractIntent(transcript: string): DraftEmailIntent {
+  const emailSubIntent = classifyEmailIntent(transcript);
+  if (!isDraftEmailIntent(emailSubIntent) || isReadStyleEmailUtterance(transcript)) {
+    throw new Error(
+      `mockExtractIntent blocked for read/summarize utterance: ${emailSubIntent}`
+    );
+  }
+
   const text = transcript.trim();
   const lower = text.toLowerCase();
 
@@ -98,7 +118,7 @@ export function mockExtractIntent(transcript: string): DraftEmailIntent {
   else if (/\bschedule\b/i.test(lower)) action = "schedule_meeting";
 
   const emailMatch = text.match(
-    /(?:email|e-mail|write to|send (?:an )?email to|follow\s*up\s+with|reply\s+to|tell)\s+([A-Za-z]+(?:\s+[A-Za-z]+)?)/i
+    /(?:email|e-mail|write (?:an )?email to|send (?:an )?email to|follow\s*up\s+with|reply\s+to|tell)\s+([A-Za-z]+(?:\s+[A-Za-z]+)?)/i
   );
 
   let recipientName = "";

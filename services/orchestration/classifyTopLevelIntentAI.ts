@@ -46,7 +46,8 @@ Intent definitions:
 - task_capture: reminders, todos, commitments ("gotta finish X", "don't let me forget", "remember to email Rachel tomorrow")
 - daily_briefing: schedule/day overview ("what do I have today", "what's my day looking like", "what am I forgetting today")
 - calendar: scheduling meetings, checking availability, moving events
-- email: drafting/sending/reaching out to a specific person ("email Rachel", "hit up Sabrina", "write Dr. Lee a note")
+- email: reading/checking inbox ("check my email", "read the email from X", "what did X send"), summarizing ("summarize that email"), OR drafting/sending ("email Rachel about…", "send email to X")
+- NEVER classify read/check/find/look-at email requests as compose — they are still email top-level; sub-intent handles read vs compose
 - memory_teaching: teaching Cora facts/preferences ("remember that Rachel is my supervisor", "I prefer short emails")
 - unknown: genuinely unclear
 
@@ -61,6 +62,10 @@ Safety rules (critical):
 Examples:
 "bro im cooked ngl" → thinking_partner, emotion: overwhelmed
 "i gotta lock in on my notebook tonight" → task_capture, taskTitle: finish notebook, timeframe: tonight
+"check the email from Egencia" → email
+"read my email from MLT" → email
+"summarize that email" → email
+"email Egencia about my booking" → email
 "can you hit up Sabrina" → email, recipientName: Sabrina
 "what's the move today" → daily_briefing if asking about schedule/tasks; thinking_partner if asking for life advice
 "don't let me forget Rachel tomorrow" → task_capture (reminder about Rachel, not email)
@@ -77,8 +82,13 @@ function clampConfidence(value: unknown): number {
 }
 
 function hasEmailActionSignal(text: string): boolean {
-  return /\b(?:email|e-mail|hit up|reach out|message|write to|send|tell|draft|compose|follow up|reply to|text)\b/i.test(
-    text
+  return (
+    /\b(?:check|read|find|look\s+at)\s+(?:the\s+)?(?:my\s+)?(?:e-?mail|mail|inbox)\b/i.test(
+      text
+    ) ||
+    /\b(?:email|e-mail|hit up|reach out|message|write to|send|tell|draft|compose|follow up|reply to|text)\b/i.test(
+      text
+    )
   );
 }
 

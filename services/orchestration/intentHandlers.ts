@@ -3,8 +3,8 @@ import { applyMemoryTeaching } from "@/lib/memoryTeaching";
 import { writeMemoryFromTeaching } from "@/lib/memory";
 import { getDefaultUserId } from "@/lib/memory";
 import {
-  respondToCasualGreeting,
   respondToGoodNews,
+  respondToHowAreYou,
   respondToUnknownConversational,
 } from "@/lib/conversationalResponses";
 import type { WorkflowResult } from "@/lib/types";
@@ -17,7 +17,7 @@ export function handleConversationIntent(transcript: string): WorkflowResult {
   }
 
   if (/\bhow are you\b/.test(lower)) {
-    return { type: "speak", message: respondToCasualGreeting() };
+    return { type: "speak", message: respondToHowAreYou() };
   }
 
   return { type: "speak", message: respondToUnknownConversational() };
