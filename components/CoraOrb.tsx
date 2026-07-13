@@ -233,6 +233,43 @@ export function CoraOrb({
         {visualState !== "done" && (
           <span className="cora-orb-aurora" aria-hidden />
         )}
+        {visualState !== "done" && (
+          <>
+            <span
+              className="cora-orb-particle"
+              aria-hidden
+              style={{
+                width: 2.5,
+                height: 2.5,
+                left: "34%",
+                top: "40%",
+                animation: "orb-mote-a 6s ease-in-out infinite",
+              }}
+            />
+            <span
+              className="cora-orb-particle"
+              aria-hidden
+              style={{
+                width: 2,
+                height: 2,
+                left: "62%",
+                top: "56%",
+                animation: "orb-mote-b 7.5s ease-in-out infinite",
+              }}
+            />
+            <span
+              className="cora-orb-particle"
+              aria-hidden
+              style={{
+                width: 1.5,
+                height: 1.5,
+                left: "52%",
+                top: "32%",
+                animation: "orb-mote-c 5.5s ease-in-out infinite",
+              }}
+            />
+          </>
+        )}
         <span className="cora-orb-highlight" aria-hidden />
 
         {visualState !== "done" && (

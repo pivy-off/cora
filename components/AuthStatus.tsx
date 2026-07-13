@@ -22,7 +22,7 @@ export function AuthStatusBadge({
       <div className="flex flex-col items-center gap-1">
         <div className="glass-pill flex items-center gap-2 rounded-full px-3 py-1.5 text-xs text-[var(--cora-text)]">
           <span className="h-2 w-2 rounded-full bg-[var(--cora-mint)] shadow-[0_0_8px_var(--cora-mint)]" />
-          Gmail · {email}
+          Google · {email}
         </div>
         {onDisconnect && (
           <button
@@ -79,7 +79,7 @@ export function AuthStatusBadge({
       onClick={onConnect}
       className="glass-pill rounded-full px-3 py-1.5 text-xs font-medium text-[var(--cora-text)] transition hover:bg-white/80"
     >
-      Connect Gmail
+      Connect Google
     </button>
   );
 }

@@ -4,10 +4,13 @@ import { motion } from "framer-motion";
 import { MODE_EXAMPLE_UTTERANCES } from "@/lib/coraModes";
 
 const EXAMPLE_COMMANDS = [
-  "Draft an email to Rachel about the poster.",
-  "What does my afternoon look like?",
-  "Remind me to submit my application tonight.",
+  "Email Rachel the poster.",
+  "Schedule lunch tomorrow.",
+  "What changed today?",
+  "Summarize my inbox.",
 ];
+
+const GOOGLE_UNLOCKS = ["Gmail", "Calendar", "Contacts", "Daily briefings"];
 
 const DEMO_COMMAND = MODE_EXAMPLE_UTTERANCES.act;
 
@@ -29,70 +32,104 @@ export function Onboarding({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
-      <div className="absolute inset-0 bg-white/30 backdrop-blur-xl" aria-hidden />
+      <div className="absolute inset-0 bg-white/25 backdrop-blur-2xl" aria-hidden />
 
       <motion.div
-        className="glass-panel relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-[28px] p-8 sm:p-10"
-        initial={{ scale: 0.96, y: 16, opacity: 0 }}
+        className="glass-card relative max-h-[94dvh] w-full max-w-[440px] overflow-y-auto rounded-[28px] p-7 sm:p-9"
+        initial={{ scale: 0.96, y: 18, opacity: 0 }}
         animate={{ scale: 1, y: 0, opacity: 1 }}
-        transition={{ type: "spring", damping: 24, stiffness: 280 }}
+        transition={{ type: "spring", damping: 26, stiffness: 280 }}
       >
+        {/* Living orb mark */}
         <motion.div
-          className="mx-auto mb-6 flex h-[68px] w-[68px] items-center justify-center rounded-full"
+          className="mx-auto mb-6 flex h-[72px] w-[72px] items-center justify-center rounded-full"
           style={{
             background:
-              "linear-gradient(145deg, rgba(255,255,255,0.9), rgba(232,196,184,0.45), rgba(184,180,232,0.5))",
+              "linear-gradient(145deg, rgba(255,255,255,0.92), rgba(232,196,184,0.5), rgba(184,180,232,0.55))",
             boxShadow: "var(--cora-shadow-orb), var(--cora-glow)",
           }}
-          animate={{ scale: [1, 1.02, 1] }}
-          transition={{ duration: 4, repeat: Infinity }}
+          animate={{ scale: [1, 1.035, 1] }}
+          transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
         >
-          <span className="h-3.5 w-3.5 rounded-full bg-white/95 shadow-inner" />
+          <motion.span
+            className="h-3 w-3 rounded-full bg-white shadow-inner"
+            animate={{ opacity: [0.75, 1, 0.75] }}
+            transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+          />
         </motion.div>
 
-        <h1 className="text-center text-[32px] font-semibold tracking-tight text-[var(--cora-text)]">
-          Cora
-        </h1>
-        <p className="mt-2 text-center text-[16px] font-medium leading-relaxed text-[var(--cora-text)]">
+        <h1 className="cora-hero-title text-center">Cora</h1>
+        <p className="cora-hero-subtitle mt-2 text-center">
           Your voice-first AI chief of staff.
         </p>
-        <p className="mt-2 text-center text-sm leading-relaxed text-[var(--cora-text-muted)]">
-          Turn natural conversation into real actions across email, calendar,
+        <p className="mx-auto mt-2.5 max-w-[340px] text-center text-[13.5px] leading-relaxed text-[var(--cora-text-muted)]">
+          Turn natural conversation into real work across Gmail, Calendar,
           tasks, and memory.
         </p>
 
-        <ul className="mt-7 space-y-2.5">
+        <div className="mt-6 grid grid-cols-2 gap-2">
           {EXAMPLE_COMMANDS.map((ex) => (
-            <li
+            <button
               key={ex}
-              className="glass-pill rounded-2xl px-4 py-3 text-sm leading-snug text-[var(--cora-text)]"
+              type="button"
+              onClick={onTryDemo}
+              className="cora-command-chip glass-sheet rounded-2xl px-3.5 py-2.5 text-left text-[12.5px] leading-snug text-[var(--cora-text)]"
             >
               &ldquo;{ex}&rdquo;
-            </li>
+            </button>
           ))}
-        </ul>
+        </div>
 
-        <div className="mt-8 flex flex-col gap-3">
+        <div className="mt-7 flex flex-col gap-3">
           <button
             type="button"
             onClick={onTryDemo}
-            className="glass-button-primary w-full rounded-2xl py-3.5 text-sm font-semibold transition active:scale-[0.98]"
+            className="glass-button-primary w-full rounded-2xl py-3.5 text-[15px] font-semibold transition active:scale-[0.98]"
           >
             Try Demo
           </button>
+
           {gmailConfigured ? (
-            <button
-              type="button"
-              onClick={onConnectGmail}
-              className="glass-button-secondary w-full rounded-2xl py-3.5 text-sm font-medium transition active:scale-[0.98]"
-            >
-              Connect Google
-            </button>
+            <div className="glass-sheet rounded-2xl p-4">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                {GOOGLE_UNLOCKS.map((item) => (
+                  <div key={item} className="cora-value-row">
+                    <span className="cora-value-check" aria-hidden>
+                      <svg
+                        viewBox="0 0 12 12"
+                        className="h-2.5 w-2.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                      >
+                        <path
+                          d="M2.5 6.5l2.5 2.5 4.5-5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
+                    {item}
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={onConnectGmail}
+                className="glass-button-secondary mt-3.5 w-full rounded-xl py-3 text-sm font-medium transition active:scale-[0.98]"
+              >
+                Connect Google
+              </button>
+            </div>
           ) : (
-            <p className="text-center text-[11px] leading-relaxed text-[var(--cora-text-muted)]">
-              Connect Google to save real drafts once OAuth is configured on the
-              server.
-            </p>
+            <div className="glass-sheet rounded-2xl px-4 py-3 text-center">
+              <p className="text-[13px] font-medium text-[var(--cora-text)]">
+                Google integration is currently in beta.
+              </p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--cora-text-muted)]">
+                Try the full experience in demo mode — no account needed.
+              </p>
+            </div>
           )}
         </div>
       </motion.div>

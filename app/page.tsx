@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, MotionConfig } from "framer-motion";
+import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActionCard } from "@/components/ActionCard";
 import { CalendarActionCard } from "@/components/CalendarActionCard";
@@ -11,7 +11,7 @@ import { CoraOrb } from "@/components/CoraOrb";
 import { DailyBriefingCard } from "@/components/DailyBriefingCard";
 import { DraftHistory } from "@/components/DraftHistory";
 import { DemoSuggestions } from "@/components/DemoSuggestions";
-import { CoraModeHints } from "@/components/CoraModeHints";
+import { WorkflowTimeline } from "@/components/WorkflowTimeline";
 import { ProductControls } from "@/components/ProductControls";
 import { MemoryDebugPanel } from "@/components/MemoryDebugPanel";
 import { DockHandle } from "@/components/DockHandle";
@@ -1403,19 +1403,24 @@ export default function Home() {
       </header>
 
       {uiMode === "idle" && setupComplete && !voiceSessionActive && (
-        <p className="cora-idle-prompt pointer-events-none fixed left-1/2 top-[44%] z-10 w-[min(300px,calc(100vw-3rem))] -translate-x-1/2 text-center">
-          Talk to Cora
-        </p>
+        <motion.div
+          className="pointer-events-none fixed left-1/2 top-[35%] z-10 w-[min(360px,calc(100vw-3rem))] -translate-x-1/2 text-center"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <h1 className="cora-hero-title">Cora</h1>
+          <p className="cora-hero-subtitle mt-1.5 text-[var(--cora-text-secondary)]">
+            Voice-first AI chief of staff
+          </p>
+          <p className="cora-idle-prompt mt-5">Talk to Cora</p>
+        </motion.div>
       )}
 
-      <CoraModeHints
-        visible={uiMode === "idle" && setupComplete && !voiceSessionActive}
-        onSelect={(text) => {
-          const s = useCoraStore.getState();
-          s.setVoiceSessionActive(true);
-          s.appendConversationTurn({ role: "user", text });
-          void processTranscript(text);
-        }}
+      <WorkflowTimeline
+        flow={flow}
+        phase={voiceSessionPhase}
+        visible={setupComplete && !orbHidden}
       />
 
       {errorMessage && (
