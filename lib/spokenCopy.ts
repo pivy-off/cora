@@ -54,7 +54,7 @@ export function forSpeech(text: string): string {
 }
 
 export const spoken = {
-  greeting: "I'm here. What's on your mind?",
+  greeting: "Ready when you are.",
   giveMeASecond: "Give me a second.",
   gotIt: "Got it.",
   listening: "I'm listening…",

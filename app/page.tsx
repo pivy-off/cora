@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, MotionConfig } from "framer-motion";
+import { AnimatePresence, MotionConfig } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActionCard } from "@/components/ActionCard";
 import { CalendarActionCard } from "@/components/CalendarActionCard";
@@ -10,7 +10,7 @@ import { ContactDisambiguationCard } from "@/components/ContactDisambiguationCar
 import { CoraOrb } from "@/components/CoraOrb";
 import { DailyBriefingCard } from "@/components/DailyBriefingCard";
 import { DraftHistory } from "@/components/DraftHistory";
-import { DemoSuggestions } from "@/components/DemoSuggestions";
+import { CommandCenter, type CommandCenterContext } from "@/components/CommandCenter";
 import { WorkflowTimeline } from "@/components/WorkflowTimeline";
 import { ProductControls } from "@/components/ProductControls";
 import { MemoryDebugPanel } from "@/components/MemoryDebugPanel";
@@ -48,6 +48,7 @@ import type {
   Contact,
   CoraFlowState,
   CalendarActionCardData,
+  DailyBriefingData,
   DraftEmailIntent,
   OrbVisualState,
   VoiceSessionPhase,
@@ -191,6 +192,40 @@ function flowToOrbLabel(
   }
 }
 
+function homeGreeting(name: string): string {
+  const h = new Date().getHours();
+  const part = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return name ? `${part}, ${name}.` : `${part}.`;
+}
+
+function buildHomeItems(b: DailyBriefingData): string[] {
+  const items: string[] = [];
+  const synthetic = /^(next up|open|conflict|\d+ event)/i;
+
+  for (const e of b.events) {
+    if (items.length >= 3) break;
+    items.push(e.time ? `${e.title} · ${e.time}` : e.title);
+  }
+  for (const d of b.deadlines ?? []) {
+    if (items.length >= 4) break;
+    items.push(d.due ? `${d.title} — due ${d.due}` : d.title);
+  }
+  for (const p of b.priorities) {
+    if (items.length >= 4) break;
+    if (synthetic.test(p) || items.includes(p)) continue;
+    items.push(p);
+  }
+  return items.slice(0, 4);
+}
+
+function homeStatusLine(b: DailyBriefingData): string {
+  const hasDeadlines = (b.deadlines?.length ?? 0) > 0;
+  const hasConflicts = (b.calendarSummary?.conflicts.length ?? 0) > 0;
+  if (hasConflicts) return "There's a scheduling conflict to resolve.";
+  if (hasDeadlines) return "A few things need your attention.";
+  return "Everything is up to date.";
+}
+
 function clarifyFlowState(kind: string | null): CoraFlowState {
   if (kind === "email") return "asking_for_email";
   if (kind === "yes_no") return "confirming_contact";
@@ -221,6 +256,9 @@ export default function Home() {
   const [mounted, setMounted] = useState(false);
   const [setupComplete, setSetupComplete] = useState(false);
   const [memoryDebugOpen, setMemoryDebugOpen] = useState(false);
+  const [homeContext, setHomeContext] = useState<CommandCenterContext | null>(
+    null
+  );
   const isDev = process.env.NODE_ENV === "development";
 
   const {
@@ -309,6 +347,54 @@ export default function Home() {
     setMounted(true);
     void refreshAuth();
   }, [refreshAuth]);
+
+  // Ambient home context — Cora already knows your world before you speak.
+  useEffect(() => {
+    if (!setupComplete) return;
+    let cancelled = false;
+    const userName = loadPreferences().userName?.trim() || "";
+
+    setHomeContext((prev) =>
+      prev ?? {
+        greeting: homeGreeting(userName),
+        statusLine: "",
+        items: [],
+        googleConnected: useCoraStore.getState().gmailConnected,
+        loading: true,
+      }
+    );
+
+    void (async () => {
+      const res = await fetchJsonSafe<DailyBriefingData>("/api/daily-briefing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userName: userName || "there" }),
+      });
+      if (cancelled) return;
+      const connected = useCoraStore.getState().gmailConnected;
+      if (res.ok) {
+        setHomeContext({
+          greeting: homeGreeting(userName),
+          statusLine: homeStatusLine(res.data),
+          items: buildHomeItems(res.data),
+          googleConnected: connected,
+          loading: false,
+        });
+      } else {
+        setHomeContext({
+          greeting: homeGreeting(userName),
+          statusLine: "Everything is up to date.",
+          items: [],
+          googleConnected: connected,
+          loading: false,
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [setupComplete, gmailConnected]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1402,20 +1488,18 @@ export default function Home() {
         />
       </header>
 
-      {uiMode === "idle" && setupComplete && !voiceSessionActive && (
-        <motion.div
-          className="pointer-events-none fixed left-1/2 top-[35%] z-10 w-[min(360px,calc(100vw-3rem))] -translate-x-1/2 text-center"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <h1 className="cora-hero-title">Cora</h1>
-          <p className="cora-hero-subtitle mt-1.5 text-[var(--cora-text-secondary)]">
-            Voice-first AI chief of staff
-          </p>
-          <p className="cora-idle-prompt mt-5">Talk to Cora</p>
-        </motion.div>
-      )}
+      <AnimatePresence>
+        {uiMode === "idle" &&
+          setupComplete &&
+          !voiceSessionActive &&
+          homeContext && (
+            <CommandCenter
+              key="command-center"
+              {...homeContext}
+              onConnect={() => void handleConnectGmail()}
+            />
+          )}
+      </AnimatePresence>
 
       <WorkflowTimeline
         flow={flow}
@@ -1431,21 +1515,6 @@ export default function Home() {
 
       <StatusPill message={statusMessage} />
       <OrbStatus label={orbLabel} />
-
-      <DemoSuggestions
-        visible={
-          uiMode === "idle" &&
-          setupComplete &&
-          !voiceSessionActive &&
-          flow === "idle"
-        }
-        onSelect={(text) => {
-          const s = useCoraStore.getState();
-          s.setVoiceSessionActive(true);
-          s.appendConversationTurn({ role: "user", text });
-          void processTranscript(text);
-        }}
-      />
 
       <DockHandle
         edge={orbHidden ? dockEdge : null}

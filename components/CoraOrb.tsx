@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DockEdge, OrbVisualState } from "@/lib/types";
 import { Waveform } from "./Waveform";
 
-const ORB_SIZE = 52;
+const ORB_SIZE = 76;
 const EDGE_THRESHOLD = 24;
 const HIDE_THRESHOLD = 8;
 
@@ -23,9 +23,10 @@ type CoraOrbProps = {
 
 function getDefaultPosition(): { x: number; y: number } {
   if (typeof window === "undefined") return { x: 100, y: 100 };
+  // Center stage — the orb is Cora, not a floating widget in the corner.
   return {
-    x: window.innerWidth - ORB_SIZE - 28,
-    y: window.innerHeight - ORB_SIZE - 140,
+    x: Math.round(window.innerWidth / 2 - ORB_SIZE / 2),
+    y: Math.round(window.innerHeight * 0.6 - ORB_SIZE / 2),
   };
 }
 

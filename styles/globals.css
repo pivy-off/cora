@@ -31,7 +31,7 @@
   --cora-orb-halo-speak: 0 0 60px rgba(210, 190, 220, 0.34);
   --cora-radius: 28px;
   --cora-radius-sm: 20px;
-  --cora-orb-size: 52px;
+  --cora-orb-size: 76px;
 }
 
 * {
@@ -628,6 +628,7 @@ body {
   .cora-orb-speak-aura,
   .cora-orb-halo,
   .cora-orb-particle,
+  .cora-ready-dot,
   .cora-light-field {
     animation: none !important;
   }
@@ -788,6 +789,46 @@ body {
   font-weight: 500;
   letter-spacing: -0.015em;
   color: var(--cora-text);
+}
+
+/* ---- Command center: ambient OS context ---- */
+.cora-overview-dot {
+  margin-top: 6px;
+  height: 5px;
+  width: 5px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(
+    145deg,
+    var(--cora-cyan),
+    var(--cora-lavender)
+  );
+  box-shadow: 0 0 6px rgba(110, 190, 224, 0.4);
+}
+
+.cora-ready-dot {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 40% 35%,
+    #ffffff 0%,
+    var(--cora-mint) 70%
+  );
+  box-shadow: 0 0 8px rgba(126, 203, 171, 0.6);
+  animation: ready-pulse 3s ease-in-out infinite;
+}
+
+@keyframes ready-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
 }
 
 /* Physical hover for example command chips */

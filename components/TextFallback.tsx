@@ -49,7 +49,7 @@ export function TextFallback({
           className="min-h-[88px] w-full resize-none rounded-xl border border-white/50 bg-white/35 px-3 py-2 text-sm leading-relaxed focus:border-[var(--cora-cyan)] focus:outline-none"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="What's on your mind…"
+          placeholder="Tell Cora what to do…"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();

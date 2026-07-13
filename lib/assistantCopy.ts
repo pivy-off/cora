@@ -7,7 +7,7 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name.trim();
 }
 
-export const ASSISTANT_GREETING = "I'm here. What's on your mind?";
+export const ASSISTANT_GREETING = "Ready when you are.";
 
 export function askForEmail(recipientName: string): string {
   const first = firstName(recipientName);
