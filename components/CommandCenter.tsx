@@ -21,7 +21,6 @@ type CommandCenterProps = CommandCenterContext & {
  */
 function CommandCenterInner({
   greeting,
-  statusLine,
   items,
   googleConnected,
   loading,
@@ -39,7 +38,10 @@ function CommandCenterInner({
         {greeting}
       </h1>
       <p className="mt-1.5 text-center text-[13.5px] leading-relaxed text-[var(--cora-text-muted)]">
-        {statusLine}
+        Your AI execution assistant for email, calendar, and everyday work.
+      </p>
+      <p className="mt-2 text-center text-[12.5px] leading-relaxed text-[var(--cora-text-secondary)]">
+        Talk naturally. Cora plans, drafts, and gets work done across your apps.
       </p>
 
       {items.length > 0 && (
