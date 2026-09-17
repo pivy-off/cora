@@ -103,10 +103,16 @@ export function loadTaskMemoryStore(): TaskMemoryStore {
 /** Persist store — swappable for future sync/backend adapters */
 export function persistTaskMemoryStore(store: TaskMemoryStore): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(
-    TASK_MEMORY_STORAGE_KEY,
-    JSON.stringify({ ...store, version: STORE_VERSION })
-  );
+  try {
+    localStorage.setItem(
+      TASK_MEMORY_STORAGE_KEY,
+      JSON.stringify({ ...store, version: STORE_VERSION })
+    );
+  } catch (e) {
+    const message =
+      e instanceof Error ? e.message : "localStorage write failed";
+    throw new Error(`Could not save tasks: ${message}`);
+  }
 }
 
 export function getTasks(): TaskRecord[] {

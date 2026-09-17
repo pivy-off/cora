@@ -1,9 +1,14 @@
-import type { CreateTaskInput, TaskCategory, TaskCaptureResult, TaskSource } from "./types";
-import {
-  createTask,
-  findSimilarOpenTask,
-  touchTaskMention,
-} from "./taskMemory";
+import type {
+  CreateTaskInput,
+  TaskCategory,
+  TaskCaptureResult,
+  TaskRecord,
+  TaskSource,
+} from "./types";
+import { titlesMatch } from "./taskMemory";
+import type { TaskRepository } from "@/services/tasks/TaskRepository";
+import { LocalTaskRepository } from "@/services/tasks/LocalTaskRepository";
+import { TaskPersistenceError } from "@/services/tasks/errors";
 
 /** Deterministic keyword → category rules (no LLM) */
 export const CATEGORY_RULES: Readonly<
@@ -248,36 +253,78 @@ export function buildTaskFromText(
   };
 }
 
+export type CaptureTaskOptions = {
+  source?: TaskSource;
+  referenceDate?: Date;
+  repository?: TaskRepository;
+};
+
+/** In-flight capture keys to reduce accidental double-create on retries. */
+const inflightCaptures = new Set<string>();
+
+function findSimilarOpen(
+  tasks: TaskRecord[],
+  title: string
+): TaskRecord | null {
+  return (
+    tasks.find((t) => t.status === "open" && titlesMatch(t.title, title)) ??
+    null
+  );
+}
+
 /**
  * Convert a user thought into a stored task record.
- * If a similar open task exists, updates lastMentionedAt instead of duplicating.
+ * Parsing stays local; persistence goes through the repository.
+ * Speaks only after successful write (caller must await).
  */
-export function captureTaskFromText(
+export async function captureTaskFromText(
   text: string,
-  options?: { source?: TaskSource; referenceDate?: Date }
-): TaskCaptureResult | null {
+  options?: CaptureTaskOptions
+): Promise<TaskCaptureResult | null> {
   const trimmed = text.trim();
   if (!trimmed) return null;
 
+  const source = options?.source ?? "voice";
   const input = buildTaskFromText(
     trimmed,
-    options?.source ?? "voice",
+    source,
     options?.referenceDate
   );
 
   if (!input.title.trim()) return null;
 
-  const existing = findSimilarOpenTask(input.title);
-  if (existing) {
-    const touched = touchTaskMention(existing.id);
-    if (!touched) return null;
-    return { task: touched, created: false, matchedExisting: true };
+  const repo = options?.repository ?? new LocalTaskRepository();
+  const dedupeKey = `${source}:${input.title.trim().toLowerCase()}`;
+
+  if (inflightCaptures.has(dedupeKey)) {
+    throw new TaskPersistenceError(
+      "persistence",
+      "That task is already being saved."
+    );
   }
 
-  const task = createTask(input);
-  return { task, created: true };
+  inflightCaptures.add(dedupeKey);
+  try {
+    const existingTasks = await repo.listTasks();
+    const existing = findSimilarOpen(existingTasks, input.title);
+    if (existing) {
+      const touched = await repo.updateTask(existing.id, {
+        lastMentionedAt: new Date().toISOString(),
+      });
+      if (!touched) return null;
+      return { task: touched, created: false, matchedExisting: true };
+    }
+
+    const task = await repo.createTask(input);
+    return { task, created: true };
+  } finally {
+    inflightCaptures.delete(dedupeKey);
+  }
 }
 
-export function learnTaskMention(text: string): TaskCaptureResult | null {
-  return captureTaskFromText(text, { source: "assistant" });
+export async function learnTaskMention(
+  text: string,
+  repository?: TaskRepository
+): Promise<TaskCaptureResult | null> {
+  return captureTaskFromText(text, { source: "assistant", repository });
 }

@@ -71,9 +71,43 @@ if ((${#placeholder[@]})); then
   printf '  - %s\n' "${placeholder[@]}"
 fi
 
+check_optional_named() {
+  local name="$1"
+  local hint="$2"
+  local val="${!name:-}"
+  if [[ -z "${val// }" ]] || [[ "$val" == your_* ]]; then
+    yellow "  optional $name — not set ($hint)"
+  else
+    ok+=("$name")
+    green "  $name — set"
+  fi
+}
+
 echo
 echo "Optional:"
 check_optional OPENAI_API_KEY
+
+echo
+echo "Optional AWS (cloud tasks — authenticated Google users only):"
+echo "  Keys are NOT required when using the default AWS credential chain."
+check_optional_named AWS_REGION "cloud tasks disabled without this"
+check_optional_named CORA_TASKS_TABLE_NAME "cloud tasks disabled without this"
+check_optional_named AWS_ACCESS_KEY_ID "optional if using default credential chain"
+check_optional_named AWS_SECRET_ACCESS_KEY "optional if using default credential chain"
+
+aws_key="${AWS_ACCESS_KEY_ID:-}"
+aws_secret="${AWS_SECRET_ACCESS_KEY:-}"
+if [[ -n "${aws_key// }" && -z "${aws_secret// }" ]]; then
+  yellow "  AWS_ACCESS_KEY_ID is set but AWS_SECRET_ACCESS_KEY is empty"
+fi
+if [[ -z "${aws_key// }" && -n "${aws_secret// }" ]]; then
+  yellow "  AWS_SECRET_ACCESS_KEY is set but AWS_ACCESS_KEY_ID is empty"
+fi
+if [[ -n "${AWS_REGION// }" && -n "${CORA_TASKS_TABLE_NAME// }" ]]; then
+  green "Cloud task env looks present (table + region). Connect Google to verify end-to-end."
+else
+  yellow "Cloud tasks not configured — demo mode still uses localStorage."
+fi
 
 echo
 if ((${#missing[@]})) || ((${#placeholder[@]})); then

@@ -18,6 +18,11 @@ function endOfDay(date: Date): Date {
   return d;
 }
 
+function openTasks(tasks?: TaskRecord[]): TaskRecord[] {
+  const list = tasks ?? getOpenTasks();
+  return list.filter((t) => t.status === "open");
+}
+
 function isDueToday(task: TaskRecord, referenceDate: Date): boolean {
   if (!task.dueAt) return false;
   const due = new Date(task.dueAt).getTime();
@@ -28,10 +33,11 @@ function isDueToday(task: TaskRecord, referenceDate: Date): boolean {
 }
 
 export function getOverdueTasks(
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  tasks?: TaskRecord[]
 ): TaskRecord[] {
   const start = startOfDay(referenceDate).getTime();
-  return getOpenTasks()
+  return openTasks(tasks)
     .filter((t) => t.dueAt && new Date(t.dueAt).getTime() < start)
     .sort(
       (a, b) =>
@@ -40,11 +46,14 @@ export function getOverdueTasks(
 }
 
 export function getTodaysFocus(
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  tasks?: TaskRecord[]
 ): TaskRecord[] {
-  const dueToday = getOpenTasks().filter((t) => isDueToday(t, referenceDate));
-  const highPriority = getHighPriorityTasks().filter(
-    (t) => !dueToday.some((d) => d.id === t.id)
+  const open = openTasks(tasks);
+  const dueToday = open.filter((t) => isDueToday(t, referenceDate));
+  const highPriority = open.filter(
+    (t) =>
+      t.priority === "high" && !dueToday.some((d) => d.id === t.id)
   );
 
   const combined = [...dueToday, ...highPriority];
@@ -58,14 +67,15 @@ export function getTodaysFocus(
 
 export function getUpcomingReminders(
   daysAhead = 7,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  tasks?: TaskRecord[]
 ): TaskRecord[] {
   const start = startOfDay(referenceDate).getTime();
   const end = endOfDay(
     new Date(referenceDate.getTime() + daysAhead * 24 * 60 * 60 * 1000)
   ).getTime();
 
-  return getOpenTasks()
+  return openTasks(tasks)
     .filter((t) => {
       const anchor = t.reminderAt ?? t.dueAt;
       if (!anchor) return false;
@@ -83,16 +93,18 @@ export function getUpcomingReminders(
 export { getUpcomingTasks, getRecentTasks, getHighPriorityTasks };
 
 /**
- * Foundation for future daily briefing integration.
- * Does not modify briefing UI — consumers call this when ready.
+ * Foundation for daily briefing integration.
+ * Pass `tasks` from the active TaskRepository so demo (local) and
+ * authenticated (cloud) users never silently mix stores.
  */
 export function generateBriefingTaskSummary(
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  tasks?: TaskRecord[]
 ): BriefingTaskSummary {
   return {
-    todaysPriorities: getTodaysFocus(referenceDate),
-    overdue: getOverdueTasks(referenceDate),
-    upcomingReminders: getUpcomingReminders(7, referenceDate),
+    todaysPriorities: getTodaysFocus(referenceDate, tasks),
+    overdue: getOverdueTasks(referenceDate, tasks),
+    upcomingReminders: getUpcomingReminders(7, referenceDate, tasks),
   };
 }
 

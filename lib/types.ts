@@ -286,6 +286,8 @@ export type GoogleSession = {
   refreshToken: string;
   expiryDate: number;
   email?: string;
+  /** Stable Google account ID from userinfo.id (OIDC sub). Optional for legacy sessions. */
+  sub?: string;
 };
 
 /** Relationship Memory — how a person relates to the user (not just contact info) */

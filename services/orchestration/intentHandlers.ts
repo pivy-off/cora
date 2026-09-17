@@ -7,9 +7,16 @@ import {
   respondToHowAreYou,
   respondToUnknownConversational,
 } from "@/lib/conversationalResponses";
-import type { WorkflowResult, PendingCalendarIntent, Contact } from "@/lib/types";
+import type {
+  WorkflowResult,
+  PendingCalendarIntent,
+  Contact,
+  TaskSource,
+} from "@/lib/types";
 import { getUserTimezone } from "@/lib/calendarDateResolution";
 import { runAdaptiveCalendarWorkflow } from "./adaptiveCalendarFlow";
+import { getTaskRepository } from "@/services/tasks";
+import type { TaskPersistenceMode } from "@/services/tasks";
 
 export function handleConversationIntent(transcript: string): WorkflowResult {
   const lower = transcript.toLowerCase();
@@ -25,58 +32,83 @@ export function handleConversationIntent(transcript: string): WorkflowResult {
   return { type: "speak", message: respondToUnknownConversational() };
 }
 
-export function handleTaskCaptureIntent(transcript: string): WorkflowResult {
-  const result = captureTaskFromText(transcript, { source: "voice" });
-  if (!result) {
-    return {
-      type: "speak",
-      message: "I missed that — say it again?",
-    };
+export async function handleTaskCaptureIntent(
+  transcript: string,
+  options?: {
+    source?: TaskSource;
+    gmailConnected?: boolean;
+    /** Test/override seam — production callers omit this */
+    repository?: import("@/services/tasks/TaskRepository").TaskRepository;
   }
+): Promise<WorkflowResult> {
+  const source: TaskSource = options?.source ?? "voice";
+  const mode: TaskPersistenceMode = options?.gmailConnected
+    ? "cloud"
+    : "local";
+  const repository =
+    options?.repository ?? getTaskRepository(mode);
 
-  const { task, created, matchedExisting } = result;
-  const title = task.title;
+  try {
+    const result = await captureTaskFromText(transcript, { source, repository });
+    if (!result) {
+      return {
+        type: "speak",
+        message: "I missed that — say it again?",
+      };
+    }
 
-  if (task.dueAt || task.reminderAt) {
-    const when = task.reminderAt ?? task.dueAt;
-    const due = when ? new Date(when) : null;
-    const isTomorrow =
-      due &&
-      due.toDateString() ===
-        new Date(Date.now() + 86400000).toDateString();
+    const { task, created, matchedExisting } = result;
+    const title = task.title;
 
-    if (isTomorrow) {
+    if (task.dueAt || task.reminderAt) {
+      const when = task.reminderAt ?? task.dueAt;
+      const due = when ? new Date(when) : null;
+      const isTomorrow =
+        due &&
+        due.toDateString() ===
+          new Date(Date.now() + 86400000).toDateString();
+
+      if (isTomorrow) {
+        return {
+          type: "speak",
+          message: created
+            ? `Got it — I'll remind you about ${title} tomorrow.`
+            : `Still on it — ${title} for tomorrow.`,
+        };
+      }
+
       return {
         type: "speak",
         message: created
-          ? `Got it — I'll remind you about ${title} tomorrow.`
-          : `Still on it — ${title} for tomorrow.`,
+          ? `Got it. I saved ${title}.`
+          : matchedExisting
+            ? `Still tracking ${title}.`
+            : `Got it. I saved ${title}.`,
+      };
+    }
+
+    if (task.category === "research") {
+      return {
+        type: "speak",
+        message: created
+          ? `Saved that under research — ${title}.`
+          : `Still tracking ${title}.`,
       };
     }
 
     return {
       type: "speak",
-      message: created
-        ? `Got it. I saved ${title}.`
-        : matchedExisting
-          ? `Still tracking ${title}.`
-          : `Got it. I saved ${title}.`,
+      message: created ? `Got it — ${title}.` : `Still tracking ${title}.`,
     };
-  }
-
-  if (task.category === "research") {
+  } catch {
+    // Cloud and local stay strictly separate. Auth/config/network failures
+    // must not write localStorage and must not say "Got it".
     return {
       type: "speak",
-      message: created
-        ? `Saved that under research — ${title}.`
-        : `Still tracking ${title}.`,
+      message:
+        "I understood the task, but I couldn't save it. Try again in a moment.",
     };
   }
-
-  return {
-    type: "speak",
-    message: created ? `Got it — ${title}.` : `Still tracking ${title}.`,
-  };
 }
 
 export function handleMemoryTeachingIntent(transcript: string): WorkflowResult {
